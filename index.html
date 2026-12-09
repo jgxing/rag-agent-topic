@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>首页 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<div class="hero"><h1>实操专题二：RAG 知识库构建与智能体（Agent）开发实战</h1>
+<p>邀请互联网企业技术专家主讲的专题培训讲义：2 天 12 学时集中培训，第一天讲 RAG 知识库构建（本地代码线：Python＋BGE＋FAISS/Chroma 实跑验证），第二天讲 Agent 开发与交付（平台实操线：WorkBuddy 为主、AnythingLLM 本地部署、Dify 自托管对照）。每讲固定四段：讲解、演示、学员实操、验收点。导学、8 讲、综合项目与附录 3 共 13 项，逐项导出为 Markdown。</p>
+<h2>目录</h2>
+<h3>专题导学（课前阅读）</h3>
+<ul>
+<li><a href="intro.html">专题导学</a>：对象与先修、两天课时表、环境清单、主讲简介、学习方式与验收总则</li>
+</ul>
+<h3>第一天 · RAG 知识库构建</h3>
+<ul>
+<li><a href="lec01.html">第 1 讲 RAG 全景与架构</a>（1 学时 · 双线）：为什么要 RAG、离线建库与在线问答两阶段链路、技术选型与数据边界</li>
+<li><a href="lec02.html">第 2 讲 文档处理与切分实操</a>（1.5 学时 · 本地代码线）：多格式文档解析清洗、切分策略对照与元数据设计</li>
+<li><a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>（2 学时 · 本地代码线）：BGE 向量化、FAISS/Chroma 建库，向量、BM25 与 RRF 三路对照</li>
+<li><a href="lec04.html">第 4 讲 重排、评估与调优实操</a>（1.5 学时 · 本地代码线）：bge-reranker 重排、测试集与 Hit@k/MRR、拒答阈值定标</li>
+</ul>
+<h3>第二天 · Agent 开发与交付</h3>
+<ul>
+<li><a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>（1 学时 · 双线）：Agent 循环、工具定义与调用、记忆与护栏</li>
+<li><a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>（1.5 学时 · 平台实操线）：三线对照：WorkBuddy 云端、AnythingLLM 本地、Dify 自托管</li>
+<li><a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>（1.5 学时 · 双线）：检索作为工具、引用带回与拒答收束、多工具编排与上下文预算</li>
+<li><a href="lec08.html">第 8 讲 评估、上线与运维</a>（1 学时 · 双线）：回归门禁与底线题、灰度回滚、巡检复盘与数据分级</li>
+</ul>
+<h3>综合项目</h3>
+<ul>
+<li><a href="project.html">综合项目 从零交付一个业务知识助手</a>（1 学时 · 双线）：需求、方案、搭建、评估、验收五段结业项目，含测绘业务选做案例</li>
+</ul>
+<h3>附录</h3>
+<ul>
+<li><a href="appendix-a.html">附录 A 环境搭建清单</a>：本地线环境、模型权重与三条平台线的搭建步骤、版本登记与自检</li>
+<li><a href="appendix-b.html">附录 B 实操数据包总汇</a>：自编业务文档包、测试题集与台账数据汇成一处，数字经脚本核对</li>
+<li><a href="appendix-c.html">附录 C 故障排查</a>：取自正文真实问题的现象、定位方法与处置，共 23 条</li>
+</ul>
+<h2>数据包说明</h2>
+<ul>
+<li>实操数据全部自备：自编业务文档包（产品手册、制度文件、带表格的台账说明）、测试题集（Q1–Q24 可答题与 U1–U8 库外题）、台账数据与综合项目新增《行政服务手册》，均在各讲正文内以可复制文本给出，数字经脚本核对；附录 B 汇成总数据包索引。</li>
+<li>全部数据为自编虚构教学数据；涉敏演练材料只供本地练习，涉密成果不得上传公有云平台（全专题红线）。</li>
+</ul>
+<h2>图与交互组件说明</h2>
+<ul>
+<li>全专题图均为 SVG，收录于 <code>images/</code> 子目录，各讲以相对路径引用（文件名 fig-讲次-序号.svg）。</li>
+<li>在线版的交互组件在导出版中转为静态呈现：自检清单（Checklist）转为任务清单（<code>- [ ]</code>）并保留条目原文；小测（Quiz）转为题目、选项与文末附答案和解析；代码块的「复制」按钮转为标题行加围栏代码块，内容与在线版逐字一致。</li>
+</ul></div>
+
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>
