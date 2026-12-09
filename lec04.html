@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 4 讲 重排、评估与调优实操 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html" class="active">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<h1>第 4 讲 重排、评估与调优实操</h1>
+<p>第一天 · RAG 知识库构建</p>
+<p>bge-reranker 重排、测试集与 Hit@k/MRR、拒答阈值定标</p>
+<p>建议学时 1.5 学时 · 本地代码线 · 结构：讲解、演示、学员实操、验收点</p>
+<blockquote>
+<p><strong>学习目标</strong></p>
+<ul>
+<li>说清重排在链路中的位置、交叉编码与双编码的差别，以及重排的代价</li>
+<li>构建含可答题与库外无答案题的评估集，正确读 Hit@k 与 MRR</li>
+<li>用两组分数分布完成拒答阈值定标，并能说明阈值选点的取舍</li>
+</ul>
+<p><strong>本讲口径</strong></p>
+<p>本讲为本地代码线，演示代码与数字在构建环境实跑：沿用数据包一的 31 片与第 3 讲三路检索；评估集扩为 24 道可答题（第 3 讲 16 题＋新增 8 题）与 8 道库外无答案题；重排用 bge-reranker-base 真实权重，对 RRF 前 10 候选逐对打分，第一名分数经 sigmoid 归一到 0–1。命中判定与前讲一致。</p>
+</blockquote>
+<h2>一、讲解</h2>
+<h3>1.1　重排的位置与代价：精排只管候选之内</h3>
+<p>检索链路是两级结构：第一级<strong>召回（recall）</strong>追求快与全——向量、BM25、RRF 融合从全库捞出前几十个候选；第二级<strong>重排（rerank）</strong>追求准——用更强的模型对候选逐个精细打分、重新排序，再把前几片交给生成。重排的位置决定了它的能力边界：<strong>只能在候选集内调序，候选之外的片段召回不回来</strong>。因此调优顺序不可颠倒：先保证召回（答案进候选集的比例，即候选深度的召回上限），再谈排序。演示将给出本数据的召回上限。</p>
+<p>重排模型与嵌入模型的根本差别在编码方式。嵌入是<strong>双编码（bi-encoder）</strong>：问题与片段各自独立编码成向量再比距离，片段向量可离线预计算，在线只需编码问题，快但看不见问题与片段的逐词对应。重排是<strong>交叉编码（cross-encoder）</strong>：问题与片段拼成一对送入模型，内部注意力逐词对照后输出相关性分数，判断细得多——例如能分辨「问的是二线城市标准」与「片段里一二三线并列」这类细微差别。代价随之而来：<strong>每个候选都要跑一次完整模型推理</strong>，无法预计算，耗时随候选数线性增长。演示将实测这一代价的数量级。工程上因此只对前 10–50 个候选重排，候选深度即精度与延迟的旋钮。</p>
+<h3>1.2　评估集与指标：Hit@k 看进没进，MRR 看排多前</h3>
+<p>没有评估集，调优就是凭感觉改参数。一套可用的检索评估集至少含两组题：<strong>可答题</strong>——答案确实在库中，标注答案短语或目标片段，测召回与排序；<strong>库外无答案题</strong>——库中没有答案，测系统会不会硬凑（拒答能力，见 1.3）。可答题的构成应覆盖真实问法的分布：常规题、改述题、专名编号题、易混数字题各占比例；只用照抄原文的问法测出的高分，上线即打折。</p>
+<p>指标读法：<strong>Hit@k</strong>是答案片段排进前 k 名的题目比例，回答「进没进」——Hit@3 对应生成阶段取前 3 片时答案在不在场；<strong>MRR</strong>（Mean Reciprocal Rank，平均倒数名次）是每题答案名次倒数的平均（第 1 名记 1、第 2 名记 1/2、第 3 名记 1/3），回答「排多前」，对榜首附近的排位变化敏感。两者配合看：Hit@1 相同而 MRR 不同，说明失手题的排位深浅不同；Hit@3 高而 Hit@1 低，说明问题在排序不在召回，应加重排或改融合；Hit@3 本身低，问题在召回，应回头改切分、嵌入或候选深度。演示的五路对照正是这套读法的实例。</p>
+<h3>1.3　拒答阈值定标：用两组分布定，不用拍脑袋</h3>
+<p>知识库问答的底线是<strong>库外问题要拒答</strong>：检索总会返回「最像」的片段，哪怕库中根本没有答案，生成阶段若照单全收，就会拿不相干的片段编造回答。拒答的闸门通常设在检索分数上：第一名分数低于阈值，判定库外、直接回复「知识库中未找到相关内容」。问题是阈值取多少——<strong>定标（calibration）的方法是让两组题说话</strong>：可答组与库外组各跑一遍，记录每题的第一名分数，比较两组分布。阈值定在两组之间：太高则可答题被误拒（用户问了库里有的问题却被拒），太低则库外题漏放（硬凑回答）。两组分布若重叠，任何阈值都只能在误拒与漏放之间取舍，选点取决于业务对两类错误容忍度——制度类问答宁可误拒不可编造，阈值宜高；内部检索助手宁可多给参考，阈值宜低。</p>
+<p>用哪一路的分数做闸门也有讲究：向量相似度是语义距离，库外问题只要话题相近分数就不低，区分度有限；重排分数是交叉编码对「这片能不能回答这题」的直接判断，理论上更适合做闸门。演示将同场实测两者的分布，验证这一判断在本数据上是否成立、成立到什么程度。</p>
+<h2>二、演示</h2>
+<h3>2.1　评估集扩充：新增可答题与库外题</h3>
+<p>可答题在第 3 讲 16 题基础上新增 8 题（改述与易混数字为主），库外题新设 8 题，其中 3 题为「近域」题——话题与库内文档相邻但答案不在库中（离线编辑、境外住宿、企业版价格），专为检验拒答闸门的分辨力。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>题号</th>
+<th>问题</th>
+<th>答案短语</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q17</td>
+<td>审计记录能查多久以前的？</td>
+<td>审计日志保留 1 年</td>
+</tr>
+<tr>
+<td>Q18</td>
+<td>邀请同事加入空间的链接几天内有效？</td>
+<td>邀请链接有效期为 7 天</td>
+</tr>
+<tr>
+<td>Q19</td>
+<td>上传单个文件最大能有多大？</td>
+<td>单文件上传上限为 200 MB</td>
+</tr>
+<tr>
+<td>Q20</td>
+<td>审批最多能串几级？</td>
+<td>审批链最多设置 5 级</td>
+</tr>
+<tr>
+<td>Q21</td>
+<td>去二线城市出差，住一晚最多报多少？</td>
+<td>二线城市为每晚 350 元</td>
+</tr>
+<tr>
+<td>Q22</td>
+<td>市内打车费用怎么报？</td>
+<td>市内交通补助为每天 80 元</td>
+</tr>
+<tr>
+<td>Q23</td>
+<td>盘点发现多少件闲置资产？</td>
+<td>闲置资产 14 件</td>
+</tr>
+<tr>
+<td>Q24</td>
+<td>资产换了存放地点，几天内要更新台账？</td>
+<td>资产调拨须在 3 个工作日内更新台账</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 4-1　新增可答题 Q17–Q24。Q1–Q16 同第 3 讲。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>题号</th>
+<th>问题</th>
+<th>类型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>U1</td>
+<td>公司员工每年有多少天年假？</td>
+<td>远域</td>
+</tr>
+<tr>
+<td>U2</td>
+<td>办公楼停车位如何申请？</td>
+<td>远域</td>
+</tr>
+<tr>
+<td>U3</td>
+<td>星澜协作平台支持离线编辑吗？</td>
+<td>近域：手册未载明</td>
+</tr>
+<tr>
+<td>U4</td>
+<td>境外出差的住宿标准是多少？</td>
+<td>近域：制度只说另行适用其他办法</td>
+</tr>
+<tr>
+<td>U5</td>
+<td>笔记本电脑的保修期是几年？</td>
+<td>远域</td>
+</tr>
+<tr>
+<td>U6</td>
+<td>会议室需要提前多久预订？</td>
+<td>远域</td>
+</tr>
+<tr>
+<td>U7</td>
+<td>员工体检每年安排几次？</td>
+<td>远域</td>
+</tr>
+<tr>
+<td>U8</td>
+<td>星澜协作平台企业版的价格是多少？</td>
+<td>近域：手册未载明价格</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 4-2　库外无答案题 U1–U8。U3、U4、U8 为近域题，答案不在库中但话题相邻。</p>
+<h3>2.2　五路对照：重排加在哪一路</h3>
+<p>演示代码如下：RRF 前 10 候选交 bge-reranker-base 重排，并统计指标与阈值扫描。构建环境实跑结果见表 4-3。</p>
+<p>演示代码 · 重排与阈值定标</p>
+<pre><code>import math
+import numpy as np
+from sentence_transformers import CrossEncoder
+
+# chunks / texts、向量路、BM25 路、RRF 融合均沿用第 3 讲（31 片）
+# ANSWERABLE：24 道可答题（问题, 答案短语）；UNANSWERABLE：8 道库外题
+reranker = CrossEncoder(&quot;BAAI/bge-reranker-base&quot;)
+
+def sigmoid(x):
+    return 1.0 / (1.0 + math.exp(-x))
+
+def rerank_top(q, cand_idx):
+    &quot;&quot;&quot;对候选片段逐对打分重排，返回 (重排后顺序, 第一名分数)。&quot;&quot;&quot;
+    pairs = [(q, texts[i]) for i in cand_idx]
+    scores = reranker.predict(pairs)          # 交叉编码：问题与片段拼在一起读
+    order = [cand_idx[j] for j in np.argsort(-scores)]
+    return order, sigmoid(float(np.max(scores)))
+
+def gold_rank(order, gold):
+    for r, idx in enumerate(order):
+        if gold in texts[idx]:
+            return r + 1
+    return None
+
+ranks, ans_top = [], []
+for q, gold in ANSWERABLE:
+    cand = rrf_rank(q)[:10]                    # 第 3 讲 RRF 前 10 作候选
+    order, top = rerank_top(q, cand)
+    ranks.append(gold_rank(order + rrf_rank(q)[10:], gold))
+    ans_top.append(top)
+
+hit1 = sum(1 for r in ranks if r == 1)
+hit3 = sum(1 for r in ranks if r and r &lt;= 3)
+mrr = sum(1.0 / r for r in ranks if r) / len(ranks)
+print(&quot;RRF+重排 Hit@1&quot;, hit1, &quot;Hit@3&quot;, hit3, &quot;MRR&quot;, round(mrr, 3))
+
+# 拒答阈值定标：比较可答组与库外组的第一名分数分布，扫描阈值
+un_top = [rerank_top(q, rrf_rank(q)[:10])[1] for q in UNANSWERABLE]
+for th in (0.52, 0.53, 0.57, 0.65, 0.70):
+    refuse = sum(1 for s in un_top if s &lt; th)        # 库外题被拒答
+    false_refuse = sum(1 for s in ans_top if s &lt; th) # 可答题被误拒
+    print(f&quot;阈值 {th}：拒答库外 {refuse}/8，误拒可答 {false_refuse}/24&quot;)
+</code></pre>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路</th>
+<th>Hit@1</th>
+<th>Hit@3</th>
+<th>MRR</th>
+<th>未排第一的题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>向量</td>
+<td>22/24</td>
+<td>24/24</td>
+<td>0.958</td>
+<td>Q7、Q22（均第 2）</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td>22/24</td>
+<td>24/24</td>
+<td>0.951</td>
+<td>Q12（第 3）、Q20（第 2）</td>
+</tr>
+<tr>
+<td>RRF 融合</td>
+<td>24/24</td>
+<td>24/24</td>
+<td>1.000</td>
+<td>无</td>
+</tr>
+<tr>
+<td>RRF＋重排（前 10）</td>
+<td>24/24</td>
+<td>24/24</td>
+<td>1.000</td>
+<td>无</td>
+</tr>
+<tr>
+<td>向量＋重排（前 10）</td>
+<td>24/24</td>
+<td>24/24</td>
+<td>1.000</td>
+<td>无</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 4-3　五路实跑对照（31 片，24 道可答题）。RRF 已饱和，重排的增益体现在单路补救。</p>
+<h3>2.3　结果解读：饱和、补救与代价</h3>
+<p>第一，<strong>RRF 在本样本已饱和</strong>：24 题全排第一，候选前 5 的召回上限即 24/24，重排深度取 5 与 10 结果相同。此时加在 RRF 之后的重排无从增益——这不是重排无用，而是样本太小、任务太易（31 片、问题指向明确）。把「重排没提升」误读为「不需要重排」，与把小样本满分误读为「系统已完美」，是同一种错误。</p>
+<p>第二，<strong>重排的补救能力在单路上可见</strong>：向量路失手的 Q7（表格数字行）与 Q22（市内打车，答案片段排第 2），经重排后均升至第一，向量＋重排达到 24/24。交叉编码逐词对照问题与片段，不受数字行语义弱、改述措辞差的影响，正是它补双编码短板的方式。指标读法亦在此：向量与 BM25 的 Hit@1 同为 22/24，MRR 分别为 0.958 与 0.951——BM25 的失手更深（Q12 排第 3），MRR 把这一差别读了出来。</p>
+<p>第三，<strong>代价的数量级</strong>：构建环境（CPU，无 GPU）实测，问题向量化＋FAISS 检索约 65 毫秒/题；重排 10 个候选逐对打分约 4.4–7.3 秒/题，批量打分约 0.37 秒/对。两者相差约两个数量级。GPU 与批处理可大幅压缩重排耗时，但「重排是链路中最贵的一环、候选深度须与延迟预算匹配」这一结论不变：候选从 10 扩到 50，召回上限的边际收益递减，耗时却线性增长。</p>
+<h3>2.4　拒答阈值定标实测</h3>
+<p>两组题的第一名分数分布如下。重排分数（sigmoid 归一）可答组在 0.529–0.731，库外组 5 题在 0.500–0.504、近域题 U8 为 0.525、U4 与 U3 高达 0.681 与 0.696——两组在近域处重叠。向量相似度可答组 0.464–0.771，库外组 0.431–0.674，重叠更严重：编号题 Q10 的可答分数 0.464 甚至低于多数库外题。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>阈值</th>
+<th>拒答库外（/8）</th>
+<th>误拒可答（/24）</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.52</td>
+<td>5</td>
+<td>0</td>
+<td>零误拒；漏放 U8、U4、U3 三道近域题</td>
+</tr>
+<tr>
+<td>0.53</td>
+<td>6</td>
+<td>1</td>
+<td>多拒 U8，代价是误拒 Q11（改述题，0.529）</td>
+</tr>
+<tr>
+<td>0.57</td>
+<td>6</td>
+<td>2</td>
+<td>再误拒 Q17（0.565），拒答无新增</td>
+</tr>
+<tr>
+<td>0.70</td>
+<td>8</td>
+<td>8</td>
+<td>库外全拒，但三分之一可答题被误拒，不可取</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 4-4　阈值扫描（重排第一名分数）。选点即在误拒与漏放之间取舍。</p>
+<p>定标结论有三。其一，<strong>重排分数优于向量分数做闸门</strong>：向量阈值取 0.55 时拒答库外 5/8、误拒可答 2/24，不如重排阈值 0.52 的 5/8 与 0/24；且向量分数随问题类型漂移（编号题天然低分），闸门会系统性误伤专名类问题。其二，<strong>近域库外题是阈值的盲区</strong>：U3（离线编辑）与 U4（境外住宿）的重排分数 0.696、0.681 甚至高于半数可答题——片段确实「相关」，只是不含答案，相关性分数分辨不了「相关」与「能回答」。这类问题须靠生成侧第二道防线：提示词要求只依据片段回答、无依据则明说未找到，并附引用供核查（第 6–8 讲展开）。其三，<strong>阈值是业务决策不是技术常数</strong>：本数据下 0.52（零误拒）与 0.53（多拒一题近域、多误拒一题改述）各有道理，选哪个取决于误拒与漏放的代价比；换语料、换模型、换问题分布，分布即变，阈值必须用新评估集重新定标，禁止跨系统照搬数字。</p>
+<p>样本规模照例说明：24＋8 题只够演示定标方法与分布形态，生产评估集应在数百题量级并持续回流线上 bad case（第 8 讲），阈值随之滚动复核。</p>
+<h2>三、学员实操</h2>
+<h3>任务一：复现五路对照</h3>
+<p>在第 3 讲代码基础上加入重排：补全表 4-1 的 8 题，分别对 RRF 前 10、向量前 10 候选重排，记录五路 Hit@1、Hit@3、MRR 与逐题排位，结果应与表 4-3 一致；再把重排深度改 5 复测，记录差异（应为无差异，并解释召回上限）。</p>
+<h3>任务二：阈值定标</h3>
+<p>跑表 4-2 的 8 道库外题，记录两组第一名重排分数与向量分数，复现表 4-4 的扫描；随后按「宁可误拒」与「宁可漏放」两种业务立场各选一个阈值，写明各自的误拒与漏放题号及理由。</p>
+<h3>任务三：自拟题与调优记录</h3>
+<p>自拟 2 道可答题与 2 道库外题（其中至少 1 道近域题），加入评估集重跑五路与阈值扫描，记录指标变化；把本次调优（改了什么、指标如何变、是否保留）记成一页调优日志，作为第 8 讲回归测试的起点。</p>
+<p><strong>评估与定标自检</strong>（导出版为静态清单，在线版可逐项勾选）</p>
+<ul>
+<li>[ ] 五路 Hit@1、Hit@3、MRR 已记录成表，与表 4-3 对照一致</li>
+<li>[ ] 能解释 RRF 已饱和时重排无增益、单路上却有补救的原因</li>
+<li>[ ] 两组分数分布已画出或列出，阈值选点有误拒/漏放题号为据</li>
+<li>[ ] 自拟 4 题已入集重跑，调优日志已记录</li>
+</ul>
+<h2>四、验收点</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>验收项</th>
+<th>通过判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对照复现</td>
+<td>任务一与表 4-3 一致：向量与 BM25 均 22/24，RRF 与两种重排均 24/24</td>
+</tr>
+<tr>
+<td>指标读法</td>
+<td>能用 MRR 0.958 与 0.951 解释向量、BM25 失手深浅之别</td>
+</tr>
+<tr>
+<td>重排边界</td>
+<td>能说清重排只能调候选内顺序、召回上限决定其天花板，并举深度 5 与 10 无差异为例</td>
+</tr>
+<tr>
+<td>阈值定标</td>
+<td>任务二扫描与表 4-4 一致，选点理由落到具体题号</td>
+</tr>
+<tr>
+<td>近域盲区</td>
+<td>能指出 U3、U4 分数高于半数可答题，说明阈值之外还需生成侧防线</td>
+</tr>
+</tbody>
+</table></div>
+<h2>本讲重点</h2>
+<ul>
+<li>重排是交叉编码精排，只管候选之内；先保召回上限，再谈排序，候选深度与延迟预算匹配。</li>
+<li>24 题实跑：向量与 BM25 均 22/24（MRR 0.958 与 0.951），RRF 已饱和 24/24，重排补救单路失手 Q7、Q22。</li>
+<li>代价数量级：向量化＋检索约 65 毫秒/题，CPU 重排 10 候选约 4.4–7.3 秒/题。</li>
+<li>拒答阈值用可答/库外两组分布定标：重排分数优于向量分数；近域库外题（U3、U4）是阈值盲区，需生成侧防线；阈值不可跨系统照搬。</li>
+</ul>
+<h2>小测</h2>
+<p><strong>1. 答案片段根本没进候选集时，加重排能解决吗？</strong></p>
+<ul>
+<li>A. 能，重排模型更强</li>
+<li>B. 不能，重排只能在候选内调序，须先改召回（切分、嵌入、候选深度）</li>
+<li>C. 能，把候选深度设为全库即可</li>
+<li>D. 不能，只能换生成模型</li>
+</ul>
+<p><strong>答案：B</strong>。重排的天花板是召回上限；候选深度扩到全库则失去两级结构的意义且耗时不可接受。</p>
+<p><strong>2. 两路 Hit@1 相同、MRR 不同，说明什么？</strong></p>
+<ul>
+<li>A. 样本有误</li>
+<li>B. 失手题的排位深浅不同，MRR 对榜首附近排位敏感</li>
+<li>C. Hit@1 计算错误</li>
+<li>D. 两路完全等价</li>
+</ul>
+<p><strong>答案：B</strong>。如本讲向量 0.958 与 BM25 0.951：同为 22/24，BM25 失手更深。</p>
+<p><strong>3. 近域库外题重排分数高于半数可答题，正确的应对是？</strong></p>
+<ul>
+<li>A. 把阈值抬到其分数之上</li>
+<li>B. 承认阈值分辨不了「相关」与「能回答」，在生成侧加依据约束与引用核查</li>
+<li>C. 删除这类问题不测</li>
+<li>D. 换向量分数做闸门</li>
+</ul>
+<p><strong>答案：B</strong>。抬阈值会误拒大量可答题（0.70 时误拒 8/24）；近域题靠生成侧第二道防线。</p>
+<h2>思考题</h2>
+<ol>
+<li>你的业务中误拒与漏放哪类代价更高？据此在本讲扫描表中选阈值，并说明评估集还应补哪类题才能让选点更可信。</li>
+<li>候选深度从 10 扩到 50：召回上限、重排耗时、延迟预算三者如何权衡？什么条件下值得扩？</li>
+<li>若语料从 31 片放大到十万片、问题分布不变，本讲哪些结论（饱和、阈值数值、代价比）会变、哪些不变？</li>
+</ol>
+<hr />
+<p><a href="lec03.html">← 上一项：向量检索与混合检索实操</a> ｜ <a href="index.html">返回目录</a> ｜ <a href="lec05.html">下一项：Agent 原理与工具调用 →</a></p>
+<div class="prevnext"><a class="pn prev" href="lec03.html">← 第 3 讲 向量检索与混合检索实操</a><a class="pn next" href="lec05.html">第 5 讲 Agent 原理与工具调用 →</a></div>
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>

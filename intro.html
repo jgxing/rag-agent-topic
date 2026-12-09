@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>专题导学 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html" class="active">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<h1>专题导学</h1>
+<p>专题导学（课前阅读）</p>
+<p>对象与先修、两天课时表、环境清单、主讲简介、学习方式与验收总则</p>
+<p>课前阅读 · 建议课时 2 天 / 12 学时 · 邀请互联网企业技术专家主讲</p>
+<blockquote>
+<p><strong>学习目标</strong></p>
+<ul>
+<li>明确本专题的对象、先修要求与两天课时安排，课前完成环境自检</li>
+<li>分清本地代码线与平台实操线两条实操路线及其验证口径</li>
+<li>理解每讲「讲解、演示、学员实操、验收点」四段结构与验收总则</li>
+</ul>
+</blockquote>
+<h2>一、专题定位</h2>
+<p>本专题是一次集中培训讲义，主题为 RAG（Retrieval-Augmented Generation，检索增强生成）知识库构建与智能体（Agent）开发实战。两天时间里，学员先在本地用 Python 从零走完一条可复现的 RAG 构建链路——文档处理、切分、向量化、混合检索、重排与评估；再转到智能体平台上，把知识库组装成能调用工具、能协作完成任务的 Agent；最后以一个综合项目完成从需求到验收的完整交付。</p>
+<p>本专题与系统教材《RAG 知识库构建与智能体开发实战》（13 章）分工不同：教材按知识体系展开、供系统自学；本专题按讲次与课时编排、供集中授课与现场实操。两者内容口径保持一致，专题中略讲的原理细节可回查教材对应章节。</p>
+<p>实操分两条线并行。本地代码线使用 Python＋BGE 向量与重排模型（bge-small-zh-v1.5＋bge-reranker-base，真实权重本地运行）＋FAISS/Chroma，代码与数值在编写环境中真实运行验证；平台实操线以 WorkBuddy 为主、关键处对照 Dify，操作步骤按官方文档核对口径撰写，未实机操作之处在正文中如实标注，学员以各讲验收点在自己的账号环境中自验。</p>
+<h2>二、对象与先修</h2>
+<p>本专题面向三类学员：从事信息化与数据工作的技术人员，希望把单位文档建成可问答知识库的业务骨干，以及负责智能体应用选型与落地的项目管理人员。授课节奏按「能跟上代码、能独立完成实操」设计，业务与管理类学员建议与技术类学员结对参加，实操环节分工协作。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>先修项</th>
+<th>要求程度</th>
+<th>课前补齐方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python 基础</td>
+<td>能读懂函数、列表与字典，能运行脚本并看懂报错</td>
+<td>课前用任意入门教程过一遍基础语法；第 2 讲起代码逐段讲解</td>
+</tr>
+<tr>
+<td>命令行操作</td>
+<td>会切换目录、运行 python 命令、安装 pip 包</td>
+<td>按附录 A 环境搭建清单逐项自检</td>
+</tr>
+<tr>
+<td>大模型使用经验</td>
+<td>用过任一对话式大模型产品，了解提示词概念</td>
+<td>无硬性要求；第 1 讲统一概念口径</td>
+</tr>
+<tr>
+<td>业务文档意识</td>
+<td>熟悉本单位一类文档的构成与问答场景</td>
+<td>课前想好一个拟建知识库的业务场景，综合项目使用</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 1　先修要求与课前补齐方式。先修不齐不影响听讲，但会影响实操完成度。</p>
+<h2>三、两天课时表</h2>
+<p>全专题建议课时 2 天、共 12 学时，专题导学为课前阅读、不计学时。第一天完成 RAG 构建全流程，第二天完成 Agent 开发与综合项目交付。学时为建议值，组织方可按学员基础在讲次之间调剂，但每讲的学员实操与验收点不宜删减——本专题的定位是实操培训，听懂不等于会做。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>时间</th>
+<th>讲次</th>
+<th>主题</th>
+<th>学时</th>
+<th>实操线</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第一天</td>
+<td>第 1 讲</td>
+<td>RAG 全景与架构</td>
+<td>1</td>
+<td>双线</td>
+</tr>
+<tr>
+<td>第一天</td>
+<td>第 2 讲</td>
+<td>文档处理与切分实操</td>
+<td>1.5</td>
+<td>本地代码线</td>
+</tr>
+<tr>
+<td>第一天</td>
+<td>第 3 讲</td>
+<td>向量检索与混合检索实操</td>
+<td>2</td>
+<td>本地代码线</td>
+</tr>
+<tr>
+<td>第一天</td>
+<td>第 4 讲</td>
+<td>重排、评估与调优实操</td>
+<td>1.5</td>
+<td>本地代码线</td>
+</tr>
+<tr>
+<td>第二天</td>
+<td>第 5 讲</td>
+<td>Agent 原理与工具调用</td>
+<td>1</td>
+<td>双线</td>
+</tr>
+<tr>
+<td>第二天</td>
+<td>第 6 讲</td>
+<td>平台实操：搭一个知识库 Agent</td>
+<td>1.5</td>
+<td>平台实操线</td>
+</tr>
+<tr>
+<td>第二天</td>
+<td>第 7 讲</td>
+<td>Agent 接 RAG 与多工具协作</td>
+<td>1.5</td>
+<td>平台实操线</td>
+</tr>
+<tr>
+<td>第二天</td>
+<td>第 8 讲</td>
+<td>评估、上线与运维</td>
+<td>1</td>
+<td>双线</td>
+</tr>
+<tr>
+<td>第二天</td>
+<td>综合项目</td>
+<td>从零交付一个业务知识助手</td>
+<td>1</td>
+<td>双线</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 2　两天课时表（建议）。每讲内部结构固定为讲解、演示、学员实操、验收点四段。</p>
+<h2>四、环境清单（课前准备）</h2>
+<p>实操环境分本地与平台两部分，请在开课前完成准备并自检，详细步骤见附录 A。模型权重体积较大，务必提前下载，不要占用课堂时间与现场网络。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>准备内容</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本地运行时</td>
+<td>Python 3.12 与 pip，独立虚拟环境</td>
+<td>第 2 至 4 讲全部代码在此运行</td>
+</tr>
+<tr>
+<td>本地库</td>
+<td>sentence-transformers、faiss-cpu、chromadb、jieba、rank_bm25、PyMuPDF、python-docx 等</td>
+<td>按附录 A 清单一次装齐</td>
+</tr>
+<tr>
+<td>模型权重</td>
+<td>BAAI/bge-small-zh-v1.5 与 BAAI/bge-reranker-base</td>
+<td>提前下载至本地目录，课堂离线加载</td>
+</tr>
+<tr>
+<td>平台账号</td>
+<td>WorkBuddy 账号（个人版或团队版均可）</td>
+<td>第 6、7 讲使用；云端线只处理脱密公开文本</td>
+</tr>
+<tr>
+<td>本地平台</td>
+<td>AnythingLLM 桌面版（Mac/Windows/Linux 一键安装，单机使用）或 Docker 版（服务器式、多人使用，浏览器访问）</td>
+<td>第 6 讲本地线：工作区建库，默认 LanceDB 向量存储、本机嵌入；中文文档须先配多语言嵌入模型再导入。出处：AnythingLLM 官方文档 https://docs.anythingllm.com/installation-desktop/overview 与 https://docs.anythingllm.com/chatting-with-documents/introduction</td>
+</tr>
+<tr>
+<td>自托管平台（选做）</td>
+<td>Dify（Docker Compose 部署，至少 2 核 CPU、4 GiB 内存）</td>
+<td>第 6 讲自托管线对照；无 Docker 环境者以选型说明替代，不强制部署</td>
+</tr>
+<tr>
+<td>实操数据</td>
+<td>专题数据包（自编业务文档包、测试题集、台账数据）</td>
+<td>随讲义发放，附录 B 汇成总数据包</td>
+</tr>
+<tr>
+<td>硬件</td>
+<td>可运行 Python 的笔记本电脑，内存与磁盘留有余量</td>
+<td>重排模型对算力有一定要求，配置偏低者实操耗时更长</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 3　课前环境清单。版本号以附录 A 登记为准，本表只列构成。</p>
+<p><strong>课前自检</strong>（导出版为静态清单，在线版可逐项勾选）</p>
+<ul>
+<li>[ ] Python 可运行，虚拟环境已建好，附录 A 所列库安装无报错</li>
+<li>[ ] 两个 BGE 模型权重已下载到本地并能离线加载</li>
+<li>[ ] WorkBuddy 账号可正常登录</li>
+<li>[ ] AnythingLLM 已安装可打开，嵌入模型已确认支持中文（导入文档前定好）</li>
+<li>[ ] 专题数据包已收到并解压，文档可打开</li>
+<li>[ ] 已想好一个拟在综合项目中使用的业务场景</li>
+</ul>
+<h2>五、主讲人简介</h2>
+<p>本专题按「邀请互联网企业技术专家主讲」设计。主讲人应为互联网企业 AI 平台或大模型应用方向的技术专家，具备知识库与智能体产品从构建到上线的完整实践经验，能结合企业级应用的真实取舍讲解选型、评估与运维。姓名、单位与履历由组织方在开课前据实填入下表，本讲义不预设、不虚构具体人物。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主讲人姓名</td>
+<td></td>
+</tr>
+<tr>
+<td>所在单位</td>
+<td></td>
+</tr>
+<tr>
+<td>职务 / 职称</td>
+<td></td>
+</tr>
+<tr>
+<td>专业方向</td>
+<td>互联网企业 AI 平台 / 大模型应用技术专家方向</td>
+</tr>
+<tr>
+<td>主讲分工</td>
+<td>全专题主讲；本地代码线与平台实操线均由主讲人演示，助教负责现场实操答疑</td>
+</tr>
+</tbody>
+</table></div>
+<h2>六、学习方式与验收总则</h2>
+<h3>每讲四段结构</h3>
+<p>每一讲固定为四段：讲解段建立概念与取舍判断；演示段由主讲人完整走一遍本讲任务，学员看清全貌与关键操作；学员实操段学员亲手完成同类任务，数据统一使用专题数据包；验收点段给出可判定的通过标准，学员自检、助教抽查。未通过验收点的学员应在当讲内补齐，避免问题带入下一讲累积。</p>
+<h3>验收总则</h3>
+<p>验收以「产出物可检查」为准，不以听课时长为准。本地代码线的验收看代码运行结果与指标数值是否达到各讲判据；平台实操线的验收看 Agent 的实际问答行为是否满足验收题的预期（预期为设计目标，须在学员自己的账号环境中实测确认）；综合项目按需求、搭建、评估、验收四步提交完整产出物。全部讲次验收点通过，视为完成本专题。</p>
+<h3>数据与保密红线</h3>
+<p>专题实操数据全部自备：业务文档包、测试题集与台账数据均为自编教学数据，数字经脚本核对后写入讲义，附录 B 汇成总数据包。场景以通用业务为主，另含一个测绘业务选做案例。学员在综合项目中可代入本单位场景，但涉密成果与未脱密的内部材料不得上传任何公有云平台——平台实操线只处理脱密后的公开文本，此红线与姊妹教材一致，全专题适用。</p>
+<blockquote>
+<p><strong>验证口径</strong></p>
+<p>本专题两条实操线的验证口径分开标注、不混称：本地代码线的代码与数值在编写环境中真实运行验证；平台实操线（WorkBuddy 为主、Dify 对照）的界面与操作按官方文档核对口径撰写，未实机操作之处正文如实标注，验收预期为设计目标而非实测结果。学员在实操中发现平台界面与讲义不一致时，以平台现行界面为准，并记录差异供讲义修订。</p>
+</blockquote>
+<h2>本导学要点</h2>
+<ul>
+<li>专题为 2 天 12 学时集中培训：第一天 RAG 构建，第二天 Agent 开发与综合项目交付。</li>
+<li>双线并行：本地代码线 Python＋BGE＋FAISS/Chroma 实跑验证；平台实操线 WorkBuddy 为主、Dify 对照，文档核对口径。</li>
+<li>每讲四段——讲解、演示、学员实操、验收点；验收以产出物可检查为准。</li>
+<li>主讲人按互联网企业 AI 平台 / 大模型应用技术专家方向邀请，姓名单位开课前据实填入。</li>
+<li>涉密成果不上云：平台线只处理脱密后的公开文本。</li>
+</ul>
+<hr />
+<p><a href="index.html">返回目录</a> ｜ <a href="lec01.html">下一项：RAG 全景与架构 →</a></p>
+<div class="prevnext"><a class="pn next" href="lec01.html">第 1 讲 RAG 全景与架构 →</a></div>
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>

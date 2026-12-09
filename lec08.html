@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 8 讲 评估、上线与运维 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html" class="active">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<h1>第 8 讲 评估、上线与运维</h1>
+<p>第二天 · Agent 开发与交付</p>
+<p>回归门禁与底线题、灰度回滚、巡检复盘与数据分级</p>
+<p>建议学时 1 学时 · 双线（本地代码线实跑，平台侧对照）· 结构：讲解、演示、学员实操、验收点</p>
+<blockquote>
+<p><strong>学习目标</strong></p>
+<ul>
+<li>说清上线评估门槛的构成：全量回归、底线题一票否决、拒答与引用不退化</li>
+<li>完成一次文档更新的复测全流程：未重建检出、重建复测、坏更新否决与回滚</li>
+<li>按巡检清单填写一份巡检记录，并说清月度复盘与版本迭代节奏</li>
+<li>把数据分级落实到更新、权限、日志与技能复审等运维动作中</li>
+</ul>
+<p><strong>本讲口径</strong></p>
+<p>本讲演示为本地代码线，代码与数字在构建环境实跑：对象是第 6–7 讲搭成的知识库 Agent 背后的检索管线（数据包一 31 片、RRF＋bge-reranker-base 重排、拒答阈值 0.52），评估集为第 4 讲的 24 道可答题＋8 道库外题；文档更新与误删条文均为自编演练情形，数字自洽。平台侧（WorkBuddy、AnythingLLM、Dify）的运维动作只做概念对照，口径同第 6 讲——按官方文档核对、构建环境未实机操作，本讲不新增界面细节。巡检记录为自编示例，日期与数值均为教学构造，不代表任何真实系统运行数据。</p>
+</blockquote>
+<h2>一、讲解</h2>
+<h3>1.1　上线评估门槛：先有基线，再谈变更</h3>
+<p>第 6–7 讲搭成的知识库 Agent 能答对验收题，只说明它在演示条件下可用；上线要回答的是另一个问题：<strong>下一次变更之后，它还对不对</strong>。文档会修订、阈值会调、提示词会改、平台与模型会升级——每一次变更都可能悄悄弄坏原本正确的回答。因此上线前先把评估集冻结为<strong>回归基线（regression baseline）</strong>：题目、答案短语、判定方法、当前指标一并登记成册（本讲即第 4 讲 24＋8 题与 Hit@1 24/24、拒答库外 5/8、误拒 0）。此后任何变更先在基线上全量重跑，指标与基线对照，不达标不发布——这道程序化关口称<strong>回归门禁（regression gate）</strong>（图 8-1）。</p>
+<p><img alt="上线与运维闭环示意图：文档或配置变更经回归门禁与底线题判定，通过后灰度放量，线上巡检与 bad case 回流评估集，不通过则回滚上一版本" src="images/fig-lec8-1.svg" /></p>
+<p>图 8-1　上线与运维闭环：每一次变更都过同一道回归门禁；线上发现的 bad case 回流评估集，门禁随之变严。</p>
+<p>门槛分三层。第一层是<strong>总体指标不退化</strong>：Hit@1、MRR、拒答率、误拒率与基线相比不得变差（样本大时可容忍统计噪声内的波动，须事先写明容忍带）。第二层是<strong>底线题一票否决</strong>：从评估集中挑出答错代价最高的题——金额与审批标准、编号精确匹配、库外拒答——单独成组，任一失败即整批不通过，总体指标再好也不放行；演示取 Q6（总经理审批金额）、Q10（编号 BG-0128）、Q21（住宿标准）、U1（年假库外拒答）四题为底线组。第三层是<strong>轨迹与引用抽查</strong>：第 7 讲留下的三项（该查未查、检索轮次、引用逐号属实）靠抽样核对轨迹判定，自动化指标覆盖不到的部分在此兜底。三层全过，才进入灰度。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>层</th>
+<th>内容</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>总体指标</td>
+<td>Hit@1、MRR、拒答率、误拒率对基线</td>
+<td>不退化（容忍带事先写明）</td>
+</tr>
+<tr>
+<td>底线题</td>
+<td>金额标准、编号、库外拒答等高代价题</td>
+<td>任一失败一票否决</td>
+</tr>
+<tr>
+<td>轨迹抽查</td>
+<td>该查未查率、检索轮次、引用逐号核对</td>
+<td>抽样全过或问题已登记处置</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 8-1　上线评估门槛三层。判定标准须在变更之前写定，事后改标准等于没有门禁。</p>
+<h3>1.2　灰度与回滚：变更分步走，退路先备好</h3>
+<p>过了门禁也不直接全量。<strong>灰度（canary / staged rollout）</strong>是把变更先放给小范围——内部试用组、单个部门、低峰时段——观察一个事先约定的窗口：拒答率、bad case 举报、引用投诉有无异常；无异常再逐步放量。灰度的价值不在「慢」，而在把爆炸半径关小：门禁测的是已知题目，灰度测的是真实问法，两者互补。</p>
+<p><strong>回滚（rollback）</strong>的前提是<strong>版本化</strong>：文档包、切分结果与索引、阈值、系统提示词、技能清单，每一样都留版本号与上一版快照，变更记录写明改了什么、谁改的、回归结果如何。回滚触发条件事先写定：底线题线上失败、拒答率异常跳升、引用大面积对不上——任一触发，不经讨论先退回上一版本，再复盘。回滚对象要整组退：只退文档不退索引、只退阈值不退提示词，都会拼出一个从未测过的组合。演示将实测一次「坏更新被门禁否决、回滚后复测恢复」。</p>
+<h3>1.3　运维日常：更新流程、巡检、复盘与节奏</h3>
+<p><strong>知识库更新流程</strong>固定五步：①修订评审——新版文档先过内容与分级评审（见 1.4），标明与旧版的差异条目；②整链重建——重新切分、重新嵌入、重建索引，<strong>只换文档文件不重建索引等于没有更新</strong>，演示将实测其后果；③回归复测——评估集同步更新受影响题目的答案短语，全量重跑过门禁；④灰度发布——小范围观察后放量，旧版快照保留；⑤登记——版本号、差异、回归结果、发布时间记入变更日志。平台线同理：AnythingLLM 换嵌入模型须全部重嵌（第 6 讲）、Dify 知识库改切分或检索设置后重新处理、WorkBuddy 换专家提示词或技能清单——都属变更，都过同一道门禁，只是执行界面不同。</p>
+<p><strong>巡检</strong>按周期分层：日巡检看可用性与异常（服务是否响应、拒答率是否跳变、bad case 举报量）；周巡检跑一遍回归集、抽查引用、核对文档版本与变更日志是否一致；月巡检做<strong>复盘</strong>——把本月 bad case 逐条归因（切分、检索、阈值、生成、文档本身），能沉淀为题目的全部回流评估集，阈值与底线组随之复核。评估集只增不减（题目失效时标注退役而非删除），门禁因此越用越严，这是运维与评估的闭环（图 8-1）。</p>
+<p><strong>版本迭代节奏</strong>建议小步快跑：文档小修随到随发（过门禁即可），阈值与提示词调整按周批量，嵌入或重排模型更换属大变更——须全量重新定标（第 4 讲：阈值不可跨系统照搬，换模型即换分布）、延长灰度观察。节奏的反面是攒大招：一次改五样，出问题时无从定位是哪一样弄坏的。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>周期</th>
+<th>查什么</th>
+<th>留痕</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>日</td>
+<td>可用性、拒答率跳变、bad case 举报</td>
+<td>巡检记录一行</td>
+</tr>
+<tr>
+<td>周</td>
+<td>回归集全量重跑、引用抽查、版本与日志核对</td>
+<td>回归结果登记</td>
+</tr>
+<tr>
+<td>月</td>
+<td>bad case 归因回流、阈值与底线组复核、权限与技能复审</td>
+<td>复盘纪要＋评估集新版</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 8-2　巡检分层。频率可按业务量调整，分层与留痕不可省。</p>
+<h3>1.4　数据分级在运维中的落实</h3>
+<p>红线不变：<strong>涉密成果不上云，平台线只处理脱密后的公开文本</strong>。运维阶段把这条红线拆成可执行动作。第一，<strong>入库前分级</strong>：每份文档登记分级（公开／内部／敏感／涉密）与允许路线——公开可上云端线，内部走本地或自托管，敏感与涉密只走本地代码线且模型亦须本地；分级不清按高一级处理。第二，<strong>更新时复核</strong>：文档修订可能带入更高分级内容，更新流程第一步的评审即查此项，升格文档须同步迁移路线并清除旧路线副本。第三，<strong>权限最小化</strong>：知识库与专家只授权必需人群，技能只启用所需项（第 6 讲），人员变动时回收授权，月巡检复审清单。第四，<strong>日志与轨迹脱敏</strong>：提问与引用片段可能含敏感内容，日志留存范围与期限按分级设定，复盘抽查在受控环境内进行。第五，<strong>第三方技能复审</strong>：技能更新可能改变权限与外发范围，升级前重审（第 6 讲装前审查的延续）。本地线同样适用：AnythingLLM 或 Dify 若对话模型接云端 API，检索片段随提问出本机（第 6 讲），分级判定时按出境处理。</p>
+<h2>二、演示</h2>
+<h3>2.1　把评估集整理为回归基线</h3>
+<p>演示代码把第 4 讲评估集与底线组写成门禁函数：build_kb 完成切分—嵌入—建索引整链，regression 全量跑 24 道可答题与 8 道库外题，输出指标与门禁结论。基线登记即第一次运行的结果：31 片，Hit@1 24/24，拒答库外 5/8，误拒可答 0，底线组全过——与第 4 讲登记一致，基线成立。</p>
+<p>演示代码 · 回归门禁（基线与底线题）</p>
+<pre><code># ---------- 回归门禁：评估集 + 底线题一票否决 ----------
+# 前置变量：structure_chunks（第 2 讲）、model、reranker（第 3-4 讲）、
+# ANSWERABLE（24 道可答题：题号, 问题, 答案短语）、UNANSWERABLE（8 道库外题）
+import math
+import faiss
+import jieba
+import numpy as np
+from rank_bm25 import BM25Okapi
+
+REFUSE_THRESHOLD = 0.52                 # 第 4 讲定标，变更须重新定标并登记
+BOTTOM_LINE = {&quot;Q6&quot;, &quot;Q10&quot;, &quot;Q21&quot;, &quot;U1&quot;}  # 底线题：金额审批/编号/住宿标准/库外拒答
+
+def build_kb(docs):
+    &quot;&quot;&quot;文档 -&gt; 切分 -&gt; 向量索引 + BM25。文档更新后必须整链重建。&quot;&quot;&quot;
+    chunks = structure_chunks(docs)
+    texts = [c[&quot;text&quot;] for c in chunks]
+    emb = model.encode(texts, normalize_embeddings=True).astype(&quot;float32&quot;)
+    index = faiss.IndexFlatIP(emb.shape[1])
+    index.add(emb)
+    bm25 = BM25Okapi([list(jieba.cut(t)) for t in texts])
+    return texts, index, bm25
+
+def ask(kb, q):
+    texts, index, bm25 = kb
+    qv = model.encode([q], normalize_embeddings=True).astype(&quot;float32&quot;)
+    _, idx = index.search(qv, len(texts))
+    bm_scores = bm25.get_scores(list(jieba.cut(q)))
+    fused = {}
+    for ranking in (list(idx[0]), list(np.argsort(-bm_scores))):
+        for r, i in enumerate(ranking):
+            fused[int(i)] = fused.get(int(i), 0.0) + 1.0 / (60 + r + 1)
+    cand = sorted(fused, key=lambda i: -fused[i])[:10]
+    scores = reranker.predict([(q, texts[i]) for i in cand])
+    order = [cand[j] for j in np.argsort(-scores)]
+    top = 1.0 / (1.0 + math.exp(-float(np.max(scores))))
+    return order, top
+
+def regression(kb, answerable, label):
+    &quot;&quot;&quot;跑全量评估集，输出指标与门禁结论。底线题任一失败即不通过。&quot;&quot;&quot;
+    texts = kb[0]
+    hit1, false_refuse, bottom_fail = 0, 0, []
+    for qid, q, gold in answerable:
+        order, top = ask(kb, q)
+        rank = next((r + 1 for r, i in enumerate(order)
+                     if gold in texts[i]), None)
+        hit1 += rank == 1
+        false_refuse += top &lt; REFUSE_THRESHOLD
+        if qid in BOTTOM_LINE and rank != 1:
+            bottom_fail.append(qid)
+    refuse = 0
+    for qid, q in UNANSWERABLE:
+        _, top = ask(kb, q)
+        refuse += top &lt; REFUSE_THRESHOLD
+        if qid in BOTTOM_LINE and top &gt;= REFUSE_THRESHOLD:
+            bottom_fail.append(qid)
+    verdict = &quot;通过，可灰度&quot; if not bottom_fail else f&quot;不通过，底线题失败 {bottom_fail}&quot;
+    print(f&quot;{label}：{len(texts)} 片，Hit@1 {hit1}/{len(answerable)}，&quot;
+          f&quot;拒答库外 {refuse}/8，误拒可答 {false_refuse}，{verdict}&quot;)
+    return not bottom_fail
+</code></pre>
+<h3>2.2　一次文档更新的复测：未重建、重建、坏更新、回滚</h3>
+<p>演练情形（自编）：差旅制度修订，二线城市住宿标准由每晚 350 元调整为 380 元，评估集 Q21 答案短语同步更新。结果见表 8-3。第一组「只换文档未重建」最值得看：文档文件已是新版，但索引里仍是旧片段，问 Q21 第一名片段仍写 350 元、分数照常过阈值——系统会一本正经地按旧标准作答且带引用，表面毫无异常；只有回归集把答案短语更新为 380 元后重跑，底线题 Q21 失败才暴露。更新流程第②步「整链重建」防的正是这种假更新。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>组</th>
+<th>情形</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基线 v1</td>
+<td>数据包一原版建库，全量回归</td>
+<td>31 片，Hit@1 24/24，拒答 5/8，误拒 0，底线全过</td>
+</tr>
+<tr>
+<td>未重建</td>
+<td>文档换 v2（350→380），索引未重建</td>
+<td>Hit@1 23/24，Q21 第一名仍为 350 元旧片段，底线失败，不通过</td>
+</tr>
+<tr>
+<td>重建 v2</td>
+<td>整链重建后复测</td>
+<td>31 片，Hit@1 24/24，拒答 5/8，误拒 0，底线全过，可灰度</td>
+</tr>
+<tr>
+<td>坏更新 v3</td>
+<td>修订时误删第五条住宿标准整段并重建</td>
+<td>30 片，Hit@1 22/24（Q4、Q21 失手），底线 Q21 失败，一票否决</td>
+</tr>
+<tr>
+<td>回滚 v2</td>
+<td>退回 v2 文档与索引整组快照复测</td>
+<td>Hit@1 24/24，底线全过，恢复发布状态</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 8-3　文档更新复测结果（构建环境真实权重管线；修订与误删为自编演练）。</p>
+<p>坏更新一组说明一票否决的用处：Hit@1 22/24 换算成比例仍有九成，若只看总体指标很容易「差不多就发了」；但失手的是住宿标准底线题，答错即按错标准报销，代价不对称——底线组把这类失败从平均数里拎出来单独判死。回滚一组则验证退路：v2 快照整组退回后复测全过，不需要现场抢修 v3。</p>
+<h3>2.3　巡检记录示例（自编）</h3>
+<p>表 8-4 为一份周巡检记录示例：日期、数值均为自编教学构造，但字段与判定口径与本讲一致——回归结果对基线、底线组单列、bad case 有处置去向、分级与权限有复核项。学员实操将按此格式填写自己系统的记录。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>项</th>
+<th>记录（示例）</th>
+<th>判定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>巡检时间／执行人</td>
+<td>2026-04-13（周一）／运维值班（示例）</td>
+<td>—</td>
+</tr>
+<tr>
+<td>知识库版本</td>
+<td>文档包 v2（差旅制度 380 元版），31 片，索引与文档版本一致</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>回归复测</td>
+<td>Hit@1 24/24，拒答库外 5/8，误拒 0，对基线无退化</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>底线组</td>
+<td>Q6、Q10、Q21、U1 全过</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>引用抽查</td>
+<td>抽 10 条答复逐号核对，引用与片段一致 10/10</td>
+<td>通过</td>
+</tr>
+<tr>
+<td>本周 bad case</td>
+<td>2 条：近域题硬凑 1 条（已回流评估集作 U9 候选）、引用漏标 1 条（已登记）</td>
+<td>已处置</td>
+</tr>
+<tr>
+<td>分级与权限</td>
+<td>入库文档分级登记齐全；专家授权名单复核，回收离职账号 1 个；技能清单无变更</td>
+<td>正常</td>
+</tr>
+<tr>
+<td>结论</td>
+<td>维持现版本，下周例行巡检；U9 入集后评估集升为 24＋9 题</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 8-4　周巡检记录示例（自编，数值与本讲基线自洽）。</p>
+<h2>三、学员实操</h2>
+<h3>任务一：复现更新复测四组</h3>
+<p>在演示代码之后运行下列脚本，逐行记录五次 regression 输出，应与表 8-3 一致；随后把底线组中的 Q21 临时移出、重跑坏更新一组，观察门禁结论如何由「一票否决」变为放行，写一句结论说明底线组的存在意义，改回原设置。</p>
+<p>实操脚本 · 文档更新复测与回滚</p>
+<pre><code># 接在演示代码之后运行：一次文档更新的完整复测
+# v2 修订（自编示例）：二线城市住宿标准 350 -&gt; 380 元，评估集 Q21 同步更新
+docs_v2 = dict(DOCS)
+docs_v2[&quot;差旅制度&quot;] = DOCS[&quot;差旅制度&quot;].replace(
+    &quot;二线城市为每晚 350 元&quot;, &quot;二线城市为每晚 380 元&quot;)
+ans_v2 = [(i, q, g.replace(&quot;350 元&quot;, &quot;380 元&quot;) if i == &quot;Q21&quot; else g)
+          for i, q, g in ANSWERABLE]
+
+kb_v1 = build_kb(DOCS)
+regression(kb_v1, ANSWERABLE, &quot;v1 基线&quot;)
+regression(kb_v1, ans_v2, &quot;只换文档未重建&quot;)   # 预期：Q21 底线失败
+kb_v2 = build_kb(docs_v2)
+regression(kb_v2, ans_v2, &quot;v2 重建后&quot;)        # 预期：全过，可灰度
+
+# 坏更新演练：误删第五条住宿标准整段
+docs_v3 = dict(docs_v2)
+docs_v3[&quot;差旅制度&quot;] = &quot;\n&quot;.join(
+    line for line in docs_v2[&quot;差旅制度&quot;].split(&quot;\n&quot;)
+    if not line.startswith(&quot;第五条&quot;))
+regression(build_kb(docs_v3), ans_v2, &quot;v3 误删第五条&quot;)  # 预期：一票否决
+regression(kb_v2, ans_v2, &quot;回滚 v2&quot;)          # 预期：恢复全过
+</code></pre>
+<h3>任务二：为自己的系统定门槛与底线组</h3>
+<p>以第 6–7 讲自己搭成的知识库 Agent 为对象（任一线）：列出评估题组（至少含第 6 讲 A1–A5 或第 4 讲题集子集）、标出底线题并写明入选理由（答错代价）、写定总体指标容忍带与回滚触发条件各一条。平台线无自动化回归时，用逐题问答记录代替脚本输出，判定口径不变。</p>
+<h3>任务三：填写一份巡检记录</h3>
+<p>按表 8-4 字段填写自己系统的周巡检记录：版本、回归或逐题结果、底线组、引用抽查、bad case 与处置、分级与权限复核、结论。没有真实运行数据的项如实写「未运行／无数据」，不得编造数值；bad case 至少回流一条为评估集新题（可取本周实操中答错或硬凑的问题）。</p>
+<p><strong>评估上线与运维实操自检</strong>（导出版为静态清单，在线版可逐项勾选）</p>
+<ul>
+<li>[ ] 四组复测输出与表 8-3 一致，未重建与坏更新的失败题号已记录</li>
+<li>[ ] 移出底线题后门禁结论变化已观察，能说清一票否决的意义</li>
+<li>[ ] 自己系统的评估题组、底线组与回滚触发条件已写定</li>
+<li>[ ] 巡检记录已按表 8-4 填写，无数据项如实标注，bad case 已回流一题</li>
+</ul>
+<h2>四、验收点</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>验收项</th>
+<th>通过判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>门槛构成</td>
+<td>能用表 8-1 说清三层门槛，指出判定标准须变更前写定</td>
+</tr>
+<tr>
+<td>复测复现</td>
+<td>任务一五次输出与表 8-3 一致：未重建 23/24、坏更新 22/24 且底线失败、回滚恢复 24/24</td>
+</tr>
+<tr>
+<td>假更新识别</td>
+<td>能解释只换文档不重建为何表面正常、靠更新答案短语的回归检出</td>
+</tr>
+<tr>
+<td>一票否决</td>
+<td>能以坏更新组为例说明总体九成仍须否决的代价不对称理由</td>
+</tr>
+<tr>
+<td>灰度回滚</td>
+<td>能说清版本化对象（文档、索引、阈值、提示词、技能清单）与整组回滚、触发条件事先写定</td>
+</tr>
+<tr>
+<td>巡检与分级</td>
+<td>巡检记录字段齐全、无编造数值；能说清分级在入库、更新、权限、日志、技能复审五处的落实动作</td>
+</tr>
+</tbody>
+</table></div>
+<h2>本讲重点</h2>
+<ul>
+<li>上线先冻结回归基线（本讲：24＋8 题，Hit@1 24/24、拒答 5/8、误拒 0）；任何变更全量重跑过门禁。</li>
+<li>门槛三层：总体指标不退化、底线题一票否决、轨迹与引用抽查；标准变更前写定。</li>
+<li>文档更新五步：评审分级、整链重建、回归复测、灰度发布、登记；只换文档不重建是假更新，实测 Q21 仍答旧标准 350 元。</li>
+<li>坏更新实测 Hit@1 22/24 仍被底线题否决；版本化整组快照使回滚后复测恢复 24/24。</li>
+<li>巡检日/周/月分层，bad case 回流评估集只增不减；数据分级落实到入库、更新复核、权限、日志脱敏、技能复审，涉密成果不上云不变。</li>
+</ul>
+<h2>小测</h2>
+<p><strong>1. 文档已换新版、索引未重建时，系统表现与检出方式是？</strong></p>
+<ul>
+<li>A. 立即报错停机</li>
+<li>B. 表面正常、仍按旧片段作答带引用；靠更新答案短语后重跑回归检出</li>
+<li>C. 自动识别新版并更新</li>
+<li>D. 拒答率必然跳升，可据此发现</li>
+</ul>
+<p><strong>答案：B</strong>。演示实测：Q21 第一名仍为 350 元旧片段且过阈值，底线题失败才暴露假更新。</p>
+<p><strong>2. 坏更新后 Hit@1 仍有 22/24，正确的门禁结论是？</strong></p>
+<ul>
+<li>A. 九成以上可发布，事后修</li>
+<li>B. 底线题 Q21 失败，一票否决，回滚上一版本</li>
+<li>C. 降低底线组标准后发布</li>
+<li>D. 只灰度不全量即可</li>
+</ul>
+<p><strong>答案：B</strong>。失手的是住宿标准底线题，答错代价不对称；总体指标不能覆盖底线失败。</p>
+<p><strong>3. 关于回滚与版本化，正确的是？</strong></p>
+<ul>
+<li>A. 只退文档文件即可</li>
+<li>B. 文档、索引、阈值、提示词、技能清单整组版本化、整组退回，触发条件事先写定</li>
+<li>C. 出问题时现场改好比回滚快</li>
+<li>D. 回滚后无需复测</li>
+</ul>
+<p><strong>答案：B</strong>。拼凑未测过的组合是新事故源；回滚后须复测确认恢复（演示 24/24）。</p>
+<h2>思考题</h2>
+<ol>
+<li>你的业务里哪些题应进底线组？入选判据除答错代价外，还应考虑什么（发生频率、可检出性）？</li>
+<li>评估集只增不减，长期运行后回归耗时与维护成本如何控制？题目退役的判据应如何写定？</li>
+<li>综合项目交付时，你将如何把本讲的门禁、灰度与巡检写进交付验收方案？列出至少三条可判定条目。</li>
+</ol>
+<hr />
+<p><a href="lec07.html">← 上一项：Agent 接 RAG 与多工具协作</a> ｜ <a href="index.html">返回目录</a> ｜ <a href="project.html">下一项：从零交付一个业务知识助手 →</a></p>
+<div class="prevnext"><a class="pn prev" href="lec07.html">← 第 7 讲 Agent 接 RAG 与多工具协作</a><a class="pn next" href="project.html">综合项目 从零交付一个业务知识助手 →</a></div>
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>

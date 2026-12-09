@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 3 讲 向量检索与混合检索实操 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html" class="active">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<h1>第 3 讲 向量检索与混合检索实操</h1>
+<p>第一天 · RAG 知识库构建</p>
+<p>BGE 向量化、FAISS/Chroma 建库，向量、BM25 与 RRF 三路对照</p>
+<p>建议学时 2 学时 · 本地代码线 · 结构：讲解、演示、学员实操、验收点</p>
+<blockquote>
+<p><strong>学习目标</strong></p>
+<ul>
+<li>说清向量检索、BM25、RRF 融合三路的原理与各自的脾气</li>
+<li>用 FAISS 建向量索引、jieba＋BM25 建关键词索引，完成三路对照实测</li>
+<li>能从逐题排位定位每路的典型失手题，并解释名次融合优于分数融合的原因</li>
+</ul>
+<p><strong>本讲口径</strong></p>
+<p>本讲为本地代码线，演示代码与数字在构建环境实跑：沿用数据包一与第 2 讲切分结果（结构切分＋表格按行重复表头，共 31 片）；向量路用 bge-small-zh-v1.5 真实权重（512 维）＋FAISS 精确索引，关键词路用 jieba 分词＋BM25，融合用 RRF（k＝60）。测试题在第 2 讲 9 题基础上新增 7 题，共 16 题，命中判定与前讲一致。</p>
+</blockquote>
+<h2>一、讲解</h2>
+<h3>1.1　向量检索：语义近，专名弱</h3>
+<p>向量检索（vector retrieval）先把每个片段编码为定长向量——本专题用 bge-small-zh-v1.5，输出 512 维——问题同样编码后，按余弦相似度找最近的片段。它的长处是<strong>语义匹配</strong>：问法与原文措辞不同、只要意思相近，仍能命中，这是关键词方法做不到的。代价有三：其一，<strong>专名、编号、数字信号弱</strong>，这类词在语义空间里没有稳定的邻居关系，编码后彼此接近、难以区分；其二，结果不可解释，相似度分数只能比较大小、说不清「为什么是这一片」；其三，换嵌入模型必须全库重新向量化，索引与模型强绑定。</p>
+<p>向量存储与检索由向量库承担。FAISS 是库而非服务，适合本地与嵌入式场景：本讲用精确索引 IndexFlatIP（归一化后内积即余弦相似度），片段量大时换 IVF、HNSW 等近似索引以速度换少量召回。Chroma 是带持久化与元数据过滤的向量数据库，适合需要按来源、版本过滤的场景——第 1 讲的版本混杂问题，过滤就落在这里。若走本地单机部署平台线， AnythingLLM 以工作区（workspace）组织知识库，自带向量存储（默认 LanceDB）与嵌入模型配置，文档嵌入工作区后即可检索问答，适合不想自维护索引的单机场景；其操作细节留待平台实操讲次按官方文档核对展开。</p>
+<h3>1.2　BM25：词面准，改述弱</h3>
+<p>BM25 是经典的词频检索算法：问题分词后，逐词统计在片段中的出现情况——词越稀有（逆文档频率越高）、在片段中出现越多次（词频饱和后边际递减）、片段越短（长度归一），得分越高。中文须先分词，本讲用 jieba。它的脾气与向量检索正好互补：<strong>词面精确</strong>，专名、编号、型号、数字只要原文出现就能锁定，且命中原因可逐词解释；但<strong>改述即失手</strong>——问题换了说法、与原文无共同词时，得分无从产生，同义词与口语化问法是其典型盲区。此外分词质量直接决定上限，专名被切碎则整词匹配失效，生产环境常给业务词表加自定义词典。</p>
+<h3>1.3　RRF 融合：为什么融名次、不融分数</h3>
+<p>两路互补，混合检索（hybrid retrieval）把两路结果合并。合并有两种思路：分数融合把两路分数归一化后加权相加；名次融合只看每路的名次。RRF（Reciprocal Rank Fusion，倒数名次融合）属后者：片段在某路排第 r 名，贡献 1/(k＋r)，各路贡献相加排序，k 为平滑常数，常用 60。</p>
+<p>不融分数的原因是<strong>两路分数不可比</strong>：余弦相似度落在 0 到 1 之间、分布随模型而变，BM25 分数无上界、随语料规模与词频漂移。归一化（如 min-max、z-score）看似可行，但归一化参数随每批结果浮动，权重也无从先验确定，换一批问题就要重调。名次则天然同尺度：两路的第一名就是第一名。RRF 因此几乎免调参——演示将验证 k 取 1、10、60、200 时结果不变。代价是丢弃分数差信息：某路以压倒性优势命中的片段，与勉强排第一的片段贡献相同；需要精细排序时，由第 4 讲的重排模型补上。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路</th>
+<th>原理</th>
+<th>长处</th>
+<th>典型失手</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>向量</td>
+<td>嵌入编码后按余弦相似度找近邻</td>
+<td>语义匹配，改述、口语问法可命中</td>
+<td>专名、编号、数字行；结果不可解释</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td>分词后按词频与逆文档频率计分</td>
+<td>词面精确，专名编号锁定，可逐词解释</td>
+<td>改述无共同词；分词切碎专名</td>
+</tr>
+<tr>
+<td>RRF 融合</td>
+<td>各路按 1/(k＋名次) 贡献相加</td>
+<td>免归一化、免调权重，两路盲区互补</td>
+<td>丢弃分数差，精细排序需重排补位</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 3-1　三路检索的脾气对照。混合检索的价值来自前两路盲区不重叠。</p>
+<h2>二、演示</h2>
+<h3>2.1　测试题扩充：专为暴露盲区而设</h3>
+<p>沿用第 2 讲 9 题，新增 7 题，设计意图各有指向：编号题（Q10）与数字题考词面精确，改述题（Q11、Q12、Q16）问题措辞刻意避开原文用词、考语义匹配，其余为常规题。新增题目如下，答案短语为原文逐字摘录。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>题号</th>
+<th>问题</th>
+<th>答案短语</th>
+<th>设计意图</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Q10</td>
+<td>BG-0128 表示什么？</td>
+<td>BG-0128 表示办公设备第 128 件</td>
+<td>编号：考词面精确</td>
+</tr>
+<tr>
+<td>Q11</td>
+<td>忘了密码试太多次会怎样？</td>
+<td>密码连续输错 5 次，账号锁定 30 分钟</td>
+<td>改述：避开「输错/锁定」原词</td>
+</tr>
+<tr>
+<td>Q12</td>
+<td>文件删掉后还能找回来吗，保留多久？</td>
+<td>回收站保留 30 天</td>
+<td>改述：避开「删除/回收站」原词</td>
+</tr>
+<tr>
+<td>Q13</td>
+<td>审计日志单次导出最多多少条？</td>
+<td>单次导出上限为 10 万条记录</td>
+<td>常规数字题</td>
+</tr>
+<tr>
+<td>Q14</td>
+<td>审批人一直不处理会怎样？</td>
+<td>超过 7 天未处理，审批单自动转交其直属上级</td>
+<td>口语问法</td>
+</tr>
+<tr>
+<td>Q15</td>
+<td>家具用具折旧年限是几年？</td>
+<td>家具用具为 10 年</td>
+<td>常规题</td>
+</tr>
+<tr>
+<td>Q16</td>
+<td>借了差旅费回来几天内要还清？</td>
+<td>出差返回后 5 个工作日内结清</td>
+<td>改述：避开「借款/结清」原词</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 3-2　新增 7 题（Q10–Q16）。Q1–Q9 同第 2 讲表 2-3。</p>
+<h3>2.2　三路对照代码与结果</h3>
+<p>演示代码如下：同一批 31 片片段，三路各跑 16 题，逐路统计 Hit@1、Hit@3。</p>
+<p>演示代码 · 向量 / BM25 / RRF 三路对照</p>
+<pre><code>import faiss
+import jieba
+import numpy as np
+from rank_bm25 import BM25Okapi
+from sentence_transformers import SentenceTransformer
+
+# chunks：第 2 讲结构切分＋表格按行重复表头的产出（31 片），每片含 text
+texts = [c[&quot;text&quot;] for c in chunks]
+
+# —— 向量路：BGE 向量化（512 维，归一化后内积即余弦相似度）＋ FAISS 索引
+model = SentenceTransformer(&quot;BAAI/bge-small-zh-v1.5&quot;)
+emb = model.encode(texts, normalize_embeddings=True).astype(&quot;float32&quot;)
+index = faiss.IndexFlatIP(emb.shape[1])   # 精确检索；规模大时换 IVF/HNSW
+index.add(emb)
+
+# —— 关键词路：jieba 分词＋ BM25
+bm25 = BM25Okapi([list(jieba.cut(t)) for t in texts])
+
+def vector_rank(q):
+    qv = model.encode([q], normalize_embeddings=True).astype(&quot;float32&quot;)
+    scores, idx = index.search(qv, len(texts))
+    return list(idx[0]), scores[0]
+
+def bm25_rank(q):
+    scores = bm25.get_scores(list(jieba.cut(q)))
+    return list(np.argsort(-scores)), scores
+
+def rrf_rank(rankings, k=60):
+    &quot;&quot;&quot;名次融合：每路按 1/(k+名次) 贡献，不看原始分数。&quot;&quot;&quot;
+    fused = {}
+    for ranking in rankings:
+        for r, idx in enumerate(ranking):
+            fused[idx] = fused.get(idx, 0.0) + 1.0 / (k + r + 1)
+    return sorted(fused, key=lambda i: -fused[i])
+
+QUESTIONS = [  # (问题, 答案短语)：前 9 题同第 2 讲，新增 7 题见表 3-2
+    (&quot;密码连续输错几次会被锁定，锁定多久？&quot;, &quot;密码连续输错 5 次，账号锁定 30 分钟&quot;),
+    (&quot;BG-0128 表示什么？&quot;, &quot;BG-0128 表示办公设备第 128 件&quot;),
+    (&quot;文件删掉后还能找回来吗，保留多久？&quot;, &quot;回收站保留 30 天&quot;),
+    # 其余题目格式相同
+]
+
+for label, rank_fn in [(&quot;向量&quot;, lambda q: vector_rank(q)[0]),
+                       (&quot;BM25&quot;, lambda q: bm25_rank(q)[0]),
+                       (&quot;RRF&quot;, lambda q: rrf_rank([vector_rank(q)[0],
+                                                    bm25_rank(q)[0]]))]:
+    hit1 = hit3 = 0
+    for q, gold in QUESTIONS:
+        order = rank_fn(q)
+        ranks = [r for r, idx in enumerate(order) if gold in texts[idx]]
+        hit1 += bool(ranks and ranks[0] == 0)
+        hit3 += bool(ranks and ranks[0] &lt; 3)
+    print(label, &quot;Hit@1&quot;, hit1, &quot;Hit@3&quot;, hit3)
+</code></pre>
+<p>构建环境实跑结果如下。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>路</th>
+<th>Hit@1</th>
+<th>Hit@3</th>
+<th>失手题（答案片段排位）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>向量（BGE＋FAISS）</td>
+<td>15/16</td>
+<td>16/16</td>
+<td>Q7 表格数字行（第 2）</td>
+</tr>
+<tr>
+<td>BM25（jieba 分词）</td>
+<td>15/16</td>
+<td>16/16</td>
+<td>Q12 改述题（第 3）</td>
+</tr>
+<tr>
+<td>RRF 融合（k＝60）</td>
+<td>16/16</td>
+<td>16/16</td>
+<td>无</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 3-3　三路实跑对照（31 片，16 题）。两路各失手一题且互不重叠，融合后全对。</p>
+<h3>2.3　逐路失手分析</h3>
+<p><strong>向量路失手 Q7</strong>（网络设备数量与原值）：答案片段是表格行「| 网络设备 | 46 | 685,400 |」，向量相似度 0.506，排第二；排第一的是折旧段落（0.507），仅高出 0.001——两片都含「网络设备」，语义上几乎不可分，数字「46、685,400」对向量几乎不产生区分信号。这正是第 2 讲预告的数字行短板：切分改进把答案召回到了前列，但排序仍靠不住。BM25 在此题排第一（4.570），「网络设备」整词命中表格行。</p>
+<p><strong>BM25 失手 Q12</strong>（文件删掉后还能找回来吗）：答案片段含「删除的文档进入回收站，回收站保留 30 天」，但问题用「删掉、找回来」，与原文「删除、回收站」无共同词，BM25 只能靠「文件、保留」等弱词计分，答案片段排第三（4.608），前两名是含「文件」一词的其他片段。向量路在此题排第一（0.683），语义匹配补上了词面盲区。</p>
+<p><strong>编号题 Q10 两路都对、但分数形态迥异</strong>：向量路答案片段相似度仅 0.464，为 16 题第一名分数中的最低值（其余在 0.51–0.77 之间），编号对语义编码近乎噪声，靠上下文「资产编号」勉强排第一；BM25 则以 11.490 大幅领先第二名（1.498），「BG-0128」整词命中、逆文档频率极高。同一题两路分数一为 0.464、一为 11.490，且 BM25 第一名分数在 16 题中从 3.460 到 18.543 大幅漂移——分数融合无从下手、名次融合免此困扰，实测数据即是注脚。RRF 在 Q7、Q12 各借另一路的第一名把答案抬回榜首，16 题全对；k 取 1、10、60、200 结果相同，印证其免调参特性。</p>
+<p>须说明样本规模：31 片、16 题的对照只能演示机制与脾气，不能外推为生产结论。片段量放大后，两路的失手形态不变、频率会变，判定优劣仍须靠第 4 讲的测试集方法在真实语料上复测。</p>
+<h2>三、学员实操</h2>
+<h3>任务一：复现三路对照</h3>
+<p>以第 2 讲任务二的 31 片片段为输入，补全演示代码中其余题目（表 2-3 与表 3-2），运行三路对照，记录 Hit@1、Hit@3 与逐题排位。结果应与表 3-3 一致；不一致先查分词（jieba 是否装好）与片段文本是否带标题路径，再查模型加载。</p>
+<h3>任务二：定位失手题并解释</h3>
+<p>打印向量路 Q7、BM25 路 Q12 的前三名片段与分数，对照演示分析写出失手原因；再打印 Q10 两路第一名分数，说明为何不能直接把两路分数相加。</p>
+<h3>任务三：融合参数与自拟题</h3>
+<p>将 RRF 的 k 分别改 1、10、200 复测，记录 Hit@1 是否变化。再自拟 2 道题：一道专名或编号题、一道改述题，标注答案短语后加入题集重跑三路，记录哪一路先失手。</p>
+<p><strong>三路对照自检</strong>（导出版为静态清单，在线版可逐项勾选）</p>
+<ul>
+<li>[ ] 三路 Hit@1、Hit@3 已记录成表，与表 3-3 对照一致</li>
+<li>[ ] Q7、Q12 失手原因能各用一句话说清</li>
+<li>[ ] 能解释 Q10 两路分数不可直接相加的原因</li>
+<li>[ ] 自拟 2 题已入集重跑，逐路排位已记录</li>
+</ul>
+<h2>四、验收点</h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>验收项</th>
+<th>通过判据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>对照复现</td>
+<td>任务一结果与表 3-3 一致：向量与 BM25 均 15/16，RRF 16/16，Hit@3 均为 16/16</td>
+</tr>
+<tr>
+<td>失手定位</td>
+<td>能指出向量失手 Q7（数字行）、BM25 失手 Q12（改述），并说清各自原因</td>
+</tr>
+<tr>
+<td>融合原理</td>
+<td>能用 Q10 两路分数（0.464 与 11.490）解释名次融合优于分数融合</td>
+</tr>
+<tr>
+<td>参数稳健</td>
+<td>任务三 k 取 1、10、200 时 Hit@1 不变，有记录</td>
+</tr>
+<tr>
+<td>概念口述</td>
+<td>能说清三路各自的长处与典型失手，并举本讲题目为例</td>
+</tr>
+</tbody>
+</table></div>
+<h2>本讲重点</h2>
+<ul>
+<li>向量检索语义近、专名弱；BM25 词面准、改述弱；盲区不重叠是混合检索的前提。</li>
+<li>16 题实跑：向量与 BM25 各 15/16（分别失手 Q7 数字行、Q12 改述题），RRF 融合 16/16。</li>
+<li>两路分数尺度不可比（余弦 0.464 对 BM25 11.490），RRF 融名次免归一化、免调权重，k 取值不敏感。</li>
+<li>向量存储选型：FAISS 适合本地嵌入、Chroma 带持久化与过滤、AnythingLLM 为本地单机平台线（工作区＋自带向量存储）。</li>
+</ul>
+<h2>小测</h2>
+<p><strong>1. 用户常以资产编号、型号提问，检索侧应优先补强哪一路？</strong></p>
+<ul>
+<li>A. 向量路</li>
+<li>B. BM25 关键词路</li>
+<li>C. 只调 RRF 的 k</li>
+<li>D. 换更大的嵌入模型</li>
+</ul>
+<p><strong>答案：B</strong>。编号对语义编码近乎噪声，词面精确匹配才是其解，Q10 即为例。</p>
+<p><strong>2. RRF 融合名次而非分数，根本原因是什么？</strong></p>
+<ul>
+<li>A. 名次计算更快</li>
+<li>B. 两路分数尺度不可比且随语料漂移，归一化与权重无从先验确定</li>
+<li>C. 分数融合无法实现</li>
+<li>D. 名次融合能提高召回率</li>
+</ul>
+<p><strong>答案：B</strong>。余弦相似度与 BM25 分数不在同一尺度，名次天然同尺度。</p>
+<p><strong>3. 演示中向量路 Q7 以 0.001 之差排第二，说明什么？</strong></p>
+<ul>
+<li>A. 切分失败，答案未召回</li>
+<li>B. 答案已召回但排序不可靠，数字行语义信号弱，需关键词路或重排补位</li>
+<li>C. FAISS 索引有误</li>
+<li>D. 测试题标注错误</li>
+</ul>
+<p><strong>答案：B</strong>。Hit@3 命中而 Hit@1 失手，问题在排序不在召回。</p>
+<h2>思考题</h2>
+<ol>
+<li>你的业务问题中，专名编号类与改述口语类各占多少？据此判断单路是否够用、混合检索的收益在哪。</li>
+<li>RRF 丢弃分数差信息：构造一个场景，某路以压倒性优势命中却被融合拉下榜首，并说明第 4 讲重排如何补救。</li>
+<li>若片段量从 31 片放大到一百万片，FAISS 索引、BM25 倒排与融合各面临什么变化？哪些本讲结论仍成立？</li>
+</ol>
+<hr />
+<p><a href="lec02.html">← 上一项：文档处理与切分实操</a> ｜ <a href="index.html">返回目录</a> ｜ <a href="lec04.html">下一项：重排、评估与调优实操 →</a></p>
+<div class="prevnext"><a class="pn prev" href="lec02.html">← 第 2 讲 文档处理与切分实操</a><a class="pn next" href="lec04.html">第 4 讲 重排、评估与调优实操 →</a></div>
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>

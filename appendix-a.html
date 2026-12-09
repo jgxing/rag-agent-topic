@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>附录 A 环境搭建清单 · 实操专题二：RAG 知识库构建与智能体（Agent）开发实战</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="nav-toggle" id="navToggle" aria-label="打开或关闭目录" aria-expanded="false">☰ 目录</button>
+  <a class="brand" href="index.html">实操专题二：RAG 知识库构建与智能体（Agent）开发实战</a>
+  <a class="home-link" href="index.html">回首页</a>
+</header>
+<div class="layout">
+<nav class="sidebar" id="sidebar" aria-label="专题目录">
+<div class="nav-group">课前阅读</div>
+<a href="intro.html">专题导学</a>
+<div class="nav-group">第一天 · RAG 知识库构建</div>
+<a href="lec01.html">第 1 讲 RAG 全景与架构</a>
+<a href="lec02.html">第 2 讲 文档处理与切分实操</a>
+<a href="lec03.html">第 3 讲 向量检索与混合检索实操</a>
+<a href="lec04.html">第 4 讲 重排、评估与调优实操</a>
+<div class="nav-group">第二天 · Agent 开发与交付</div>
+<a href="lec05.html">第 5 讲 Agent 原理与工具调用</a>
+<a href="lec06.html">第 6 讲 平台实操：搭一个知识库 Agent</a>
+<a href="lec07.html">第 7 讲 Agent 接 RAG 与多工具协作</a>
+<a href="lec08.html">第 8 讲 评估、上线与运维</a>
+<div class="nav-group">综合项目</div>
+<a href="project.html">综合项目 从零交付一个业务知识助手</a>
+<div class="nav-group">附录</div>
+<a href="appendix-a.html" class="active">附录 A 环境搭建清单</a>
+<a href="appendix-b.html">附录 B 实操数据包总汇</a>
+<a href="appendix-c.html">附录 C 故障排查</a>
+</nav>
+<main class="content">
+<h1>附录 A 环境搭建清单</h1>
+<p>附录</p>
+<p>本地线环境、模型权重与三条平台线的搭建步骤、版本登记与自检</p>
+<p>课前搭建手册 · 与专题导学表 3 及课前自检逐项对应</p>
+<blockquote>
+<p><strong>学习目标</strong></p>
+<ul>
+<li>照步骤搭好本地代码线：Python、依赖库与两个 BGE 模型权重，并跑通自检脚本</li>
+<li>完成三条平台线各自的课前准备：WorkBuddy 账号、AnythingLLM 安装与工作区初始化、Dify 自托管（选做）</li>
+<li>每一项都有可判定的验证方法，能定位「装没装好、卡在哪一步」</li>
+</ul>
+<p><strong>本附录口径</strong></p>
+<p>本地代码线的版本数字为本专题构建环境实测登记值（登记日期 2026-12-09），自检脚本已在该环境逐字复跑通过；学员机器装到的版本与登记值有小差异属正常，记录差异即可，不必强行对齐。三条平台线（WorkBuddy、AnythingLLM、Dify）的安装与操作按各厂商官方文档核对口径撰写，编写环境未实机操作，界面以现行版本为准，学员以本附录各节的自检方法在自己的账号与机器上确认。</p>
+</blockquote>
+<h2>一、总览：与导学环境清单的对应</h2>
+<p>专题导学表 3 只列构成，本附录逐项展开为可照做的步骤。表 A-1 给出对应关系与必备程度：本地代码线与 WorkBuddy、AnythingLLM 为必备，Dify 自托管为选做（无 Docker 环境者以第 6 讲选型说明替代，不强制部署）。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th>对应讲次</th>
+<th>必备程度</th>
+<th>验证方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>本地运行时与依赖库</td>
+<td>第 2–5、7、8 讲、综合项目</td>
+<td>必备</td>
+<td>自检脚本打印版本号（2.4）</td>
+</tr>
+<tr>
+<td>BGE 模型权重（两个）</td>
+<td>第 2–4、7、8 讲、综合项目</td>
+<td>必备</td>
+<td>离线加载、维度 512、重排分数（2.4）</td>
+</tr>
+<tr>
+<td>WorkBuddy 账号</td>
+<td>第 6、7 讲</td>
+<td>必备</td>
+<td>能登录、能进入专家与技能页（3.1）</td>
+</tr>
+<tr>
+<td>AnythingLLM 桌面版</td>
+<td>第 6 讲、综合项目</td>
+<td>必备</td>
+<td>能打开、建工作区、嵌入模型支持中文（3.2）</td>
+</tr>
+<tr>
+<td>Dify（Docker Compose）</td>
+<td>第 6 讲对照</td>
+<td>选做</td>
+<td>容器起齐、/install 可打开（3.3）</td>
+</tr>
+<tr>
+<td>专题数据包</td>
+<td>全专题</td>
+<td>必备</td>
+<td>文档可打开（附录 B 汇编）</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 A-1　环境构成总览。模型权重体积较大，务必课前下载，不要占用课堂时间与现场网络。</p>
+<h2>二、本地代码线</h2>
+<h3>2.1　Python 与虚拟环境</h3>
+<p>本专题代码在 Python 3.12 上编写与实跑（构建环境实测 3.12.3）。学员机建议装 Python 3.12 系列；3.11 一般亦可运行，但依赖库的预编译包（wheel）覆盖情况以各库发布为准，装不上时先换回 3.12 再排查。务必使用<strong>独立虚拟环境</strong>，避免与系统 Python 及其他项目互相污染——课堂上「昨天还能跑、今天报错」多半源于此。</p>
+<p>命令 · 建虚拟环境并安装依赖</p>
+<pre><code># 1. 确认 Python 版本（预期 3.12.x）
+python --version        # Windows 若无输出，试 py --version
+
+# 2. 在项目目录建独立虚拟环境并激活
+python -m venv .venv
+# Windows（PowerShell）： .venv\Scripts\Activate.ps1
+# macOS / Linux：        source .venv/bin/activate
+
+# 3. 升级 pip 后一次装齐依赖（版本为本专题登记值）
+python -m pip install --upgrade pip
+pip install sentence-transformers==6.3.0 faiss-cpu==1.16.1 \
+  chromadb==1.5.9 jieba==0.42.1 rank-bm25==0.2.2 \
+  PyMuPDF==2.2 python-docx==1.2.0
+</code></pre>
+<p>Windows 上若 <code>python</code> 命令无反应或跳出应用商店，改用 <code>py</code> 启动器，并检查安装时是否勾选加入 PATH；PowerShell 激活虚拟环境若报脚本执行策略错误，按系统提示以当前用户范围放行后再激活。激活成功后命令行提示符前应出现<code>(.venv)</code>，此后所有 <code>pip</code> 与 <code>python</code> 命令都作用于该环境。</p>
+<h3>2.2　依赖清单与版本登记</h3>
+<p>表 A-2 为本专题构建环境实测登记的版本。安装命令（2.1）只显式钉住七个直接依赖，torch、transformers、numpy 等由 sentence-transformers 自动带入。登记的 torch 为 CPU 版（<code>2.15.0+cpu</code>）；学员机若装到带 CUDA 的版本，功能不受影响，只是安装包体积大得多、下载更久——无独立显卡的机器建议按 PyTorch 官方安装页选择 CPU 版。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>库</th>
+<th>登记版本</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>3.12.3</td>
+<td>全部本地代码的运行时</td>
+</tr>
+<tr>
+<td>sentence-transformers</td>
+<td>6.3.0</td>
+<td>加载 BGE 向量模型与重排模型（第 2–4 讲）</td>
+</tr>
+<tr>
+<td>torch</td>
+<td>2.15.0+cpu</td>
+<td>模型推理后端（CPU 版）</td>
+</tr>
+<tr>
+<td>transformers</td>
+<td>5.26.0</td>
+<td>模型结构与分词（sentence-transformers 依赖）</td>
+</tr>
+<tr>
+<td>faiss-cpu</td>
+<td>1.16.1</td>
+<td>向量索引与检索（第 3 讲起）</td>
+</tr>
+<tr>
+<td>chromadb</td>
+<td>1.5.9</td>
+<td>向量数据库对照（第 3 讲选型）</td>
+</tr>
+<tr>
+<td>jieba</td>
+<td>0.42.1</td>
+<td>中文分词（第 3 讲 BM25 关键词路）</td>
+</tr>
+<tr>
+<td>rank-bm25</td>
+<td>0.2.2</td>
+<td>BM25 关键词检索（第 3 讲）</td>
+</tr>
+<tr>
+<td>PyMuPDF</td>
+<td>2.2</td>
+<td>PDF 文档解析（第 2 讲）</td>
+</tr>
+<tr>
+<td>python-docx</td>
+<td>1.2.0</td>
+<td>Word 文档解析（第 2 讲）</td>
+</tr>
+<tr>
+<td>numpy</td>
+<td>2.5.5</td>
+<td>向量数值运算（各库共同依赖）</td>
+</tr>
+<tr>
+<td>huggingface-hub</td>
+<td>2.6.0</td>
+<td>模型权重下载工具（2.3）</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 A-2　本地代码线依赖与版本登记（构建环境实测，2026-12-09）。用途列对应各讲的实际使用处。</p>
+<p>版本口径说明：钉版本是为了让课堂数值可复现（如第 3、4 讲的命中率与分数），不是要求学员机与登记值逐位相同。若某个钉住的版本在学员平台无预编译包，pip 会报错或尝试源码编译——此时放宽该库为相邻版本重装，并把实际版本记在自检输出里；数值与讲义有小出入时，先查版本差异再查代码。</p>
+<h3>2.3　模型权重获取与本地放置</h3>
+<p>两个模型均为 BAAI 发布的 BGE 系列：向量模型 <code>BAAI/bge-small-zh-v1.5</code>（512 维，第 2–4 讲）与重排模型 <code>BAAI/bge-reranker-base</code>（第 4 讲）。权重体积构建环境实测：前者约 92 MB，后者约 1.1 GB，磁盘预留至少 2 GB。下载到项目 <code>models/</code> 目录下、代码以本地路径加载，课堂即可完全离线运行；不要依赖首次运行时的自动下载——现场网络与课堂时间都经不起 1.1 GB 的等待。</p>
+<p>命令 · 下载模型权重并设置离线开关</p>
+<pre><code># 模型权重下载到项目 models/ 目录（课前完成，课堂离线加载）
+# 需先装 huggingface-hub（随 sentence-transformers 一并装入）
+huggingface-cli download BAAI/bge-small-zh-v1.5 \
+  --local-dir models/bge-small-zh-v1.5
+huggingface-cli download BAAI/bge-reranker-base \
+  --local-dir models/bge-reranker-base
+
+# 下载后核对体积：bge-small-zh-v1.5 约 92 MB，
+# bge-reranker-base 约 1.1 GB（构建环境实测值）
+# 课堂或无网环境加载前，设置离线开关避免联网校验卡住：
+#   Windows（PowerShell）： $env:HF_HUB_OFFLINE = &quot;1&quot;
+#   macOS / Linux：        export HF_HUB_OFFLINE=1
+</code></pre>
+<p>下载完成后核对两点：目录内应含 <code>model.safetensors</code>、<code>config.json</code> 与分词文件；体积与上述实测值大体相符（差几 MB 属文件系统口径差异，差一个数量级则是没下完）。组织方亦可预先把 <code>models/</code> 目录整体拷贝分发，学员跳过下载、直接进入自检。加载代码一律传本地目录路径（如 <code>./models/bge-small-zh-v1.5</code>），不要传模型名——传模型名会触发联网校验，无网时表现为长时间卡住。</p>
+<h3>2.4　一键自检脚本</h3>
+<p>把下列脚本存为项目根目录的 <code>check_env.py</code>，在已激活的虚拟环境中运行 <code>python check_env.py</code>。它依次打印各库版本、离线加载两个模型并各跑一次真实推理。构建环境实测输出：维度 <code>(1, 512)</code>、重排分数约 0.9997（问题与片段高度相关，故接近 1）、jieba 切出「固定资产／台账」，末行打印「环境自检通过」。</p>
+<p>脚本 · check_env.py（已实跑验证）</p>
+<pre><code># check_env.py —— 本地代码线环境自检（在项目根目录运行）
+import sys
+import importlib.metadata as meta
+
+print(&quot;Python&quot;, sys.version.split()[0])
+for name in [&quot;sentence-transformers&quot;, &quot;faiss-cpu&quot;, &quot;chromadb&quot;,
+             &quot;jieba&quot;, &quot;rank-bm25&quot;, &quot;PyMuPDF&quot;, &quot;python-docx&quot;, &quot;torch&quot;]:
+    print(name, meta.version(name))
+
+from sentence_transformers import SentenceTransformer, CrossEncoder
+
+emb = SentenceTransformer(&quot;./models/bge-small-zh-v1.5&quot;)
+vec = emb.encode([&quot;固定资产台账共有多少件&quot;], normalize_embeddings=True)
+print(&quot;embedding dim:&quot;, vec.shape)          # 预期 (1, 512)
+
+rr = CrossEncoder(&quot;./models/bge-reranker-base&quot;)
+score = rr.predict([(&quot;二线城市住宿标准是多少&quot;,
+                     &quot;二线城市住宿标准为每人每晚 350 元。&quot;)])
+print(&quot;reranker score:&quot;, score)             # 相关对分数应明显偏高
+
+import faiss, jieba
+from rank_bm25 import BM25Okapi
+print(&quot;jieba:&quot;, list(jieba.cut(&quot;固定资产台账&quot;)))
+print(&quot;环境自检通过&quot;)
+</code></pre>
+<p>判定标准：脚本无报错跑完且维度为 512，即本地代码线就绪。首次运行重排模型加载约需数十秒（1.1 GB 权重读入内存），属正常；内存偏紧的机器若在此步被系统杀掉进程，先关闭其他大内存应用再重试，仍不行则记录机器配置、课上与同学结对共用。</p>
+<h3>2.5　常见下载与加载问题</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>现象</th>
+<th>常见原因</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>pip 安装 torch 极慢或超时</td>
+<td>装到带 CUDA 的大体积版本，或网络不稳</td>
+<td>按 PyTorch 官方安装页改装 CPU 版；或换网络重试，pip 会续用已下载缓存</td>
+</tr>
+<tr>
+<td>某库报无匹配版本 / 尝试源码编译</td>
+<td>Python 版本与该库预编译包不匹配</td>
+<td>换回 Python 3.12；或放宽该库版本重装并记录差异（2.2）</td>
+</tr>
+<tr>
+<td>模型下载中断、体积明显偏小</td>
+<td>网络中断，文件不全</td>
+<td>重跑下载命令续传；核对 model.safetensors 体积与 2.3 实测值</td>
+</tr>
+<tr>
+<td>加载模型长时间无响应</td>
+<td>传了模型名而非本地路径，正在联网校验；或现场无网</td>
+<td>改传本地目录路径，并设置 HF_HUB_OFFLINE=1（2.3）</td>
+</tr>
+<tr>
+<td>embedding dim 不是 512</td>
+<td>下错模型（如误下英文版或大模型）</td>
+<td>核对目录名与模型标识 BAAI/bge-small-zh-v1.5，重新下载</td>
+</tr>
+<tr>
+<td>重排模型加载时进程被杀 / 内存不足</td>
+<td>1.1 GB 权重加推理占用超出可用内存</td>
+<td>关闭其他应用重试；仍不足则结对共用，并在记录中注明</td>
+</tr>
+<tr>
+<td>jieba 首次运行停顿数秒</td>
+<td>首次构建分词词典缓存</td>
+<td>正常现象，之后运行走缓存；不要误判为卡死</td>
+</tr>
+<tr>
+<td>路径报错找不到 models 目录</td>
+<td>不在项目根目录运行，或目录名拼写不一致</td>
+<td>切到项目根目录再运行；核对 models/ 下两个子目录名</td>
+</tr>
+</tbody>
+</table></div>
+<p>表 A-3　本地代码线常见问题。先按现象定位，再动手；改完重跑自检脚本确认。</p>
+<h2>三、平台线准备</h2>
+<h3>3.1　WorkBuddy：账号与入口</h3>
+<p>WorkBuddy 为云端线，无需本地安装，课前只需账号就绪：注册或使用组织方发放的账号（个人版、团队版均可），提前登录一次确认可用。入口在左侧边栏「专家·技能·连接器」：专家页用于第 6 讲建专家（「我的专家」→「创建专家」），技能页签用于装技能，连接器用于授权 ima 知识库。操作口径同第 6 讲 1.2，按官方文档核对（技能： https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Skills-Market ；专家：https://open.workbuddy.cn/en/docs/expert ），编写环境未实机操作。</p>
+<p><strong>自检方法</strong>：能正常登录；能打开「专家·技能·连接器」并看到专家、技能两个入口；连接器中能找到 ima 知识库的授权入口（不必课前完成授权，第 6 讲实操时再做）。红线预先明确：云端线只处理脱密后的公开文本，课前不要把本单位未脱密材料上传试用。</p>
+<h3>3.2　AnythingLLM：桌面版安装与工作区初始化</h3>
+<p>AnythingLLM 为本地线，实操用桌面版：Mac、Windows、Linux 均可一键安装、单机使用（官方桌面版说明： https://docs.anythingllm.com/installation-desktop/overview ）；Docker 版为服务器式部署、多人使用、浏览器访问（默认 http://localhost:3001），综合项目选型时再对照。安装本身无特殊要求，课前装好能打开即可。</p>
+<p><strong>工作区初始化顺序不可颠倒</strong>（口径同第 6 讲 1.3）：先在设置（AI Providers）中确认嵌入模型支持中文——默认 all-MiniLM-L6-v2 面向英文，中文文档须换多语言嵌入模型；向量存储保持默认内置 LanceDB、本机私有嵌入。再建一个工作区（workspace）备用。文档导入留到第 6 讲实操，因为<strong>更换嵌入模型或向量数据库后，已嵌入文档须全部重新嵌入</strong>，先导入后改配置等于白做一遍。文档问答的官方说明见 https://docs.anythingllm.com/chatting-with-documents/introduction 。</p>
+<p><strong>自检方法</strong>：应用能打开；设置中能看到对话模型、嵌入模型、向量数据库三项配置；嵌入模型已确认支持中文（记下所选模型名）；已建好一个空工作区。若对话模型准备接云端 API，提前备好相应账号，并意识到提问内容将出本机（第 6 讲 1.1 的数据边界提醒）。</p>
+<h3>3.3　Dify：Docker Compose 自托管要点（选做）</h3>
+<p>Dify 为自托管线，选做。官方 Docker Compose 部署口径（同第 6 讲 1.4）：硬件至少 2 核 CPU、4 GiB 内存；软件需 Docker 与 Docker Compose 2.35.0 或更新版本、Git、OpenSSL。官方部署文档： https://docs.dify.ai/en/self-host/deploy/quick-start/docker-compose 。编写环境未实机部署，以下为照官方文档整理的骨架，细节以文档现行版本为准。</p>
+<p>命令 · Dify 自托管骨架（选做）</p>
+<pre><code># Dify 自托管骨架（选做；口径同第 6 讲 1.4，细节以官方文档为准）
+docker --version
+docker compose version        # 预期 Compose 2.35.0 或更新
+
+git clone &lt;Dify 官方仓库&gt;     # 仓库地址以官方文档为准
+cd dify/docker
+cp .env.example .env          # Windows 手工复制并改名
+docker compose up -d
+# 浏览器打开 http://localhost/install 创建管理员账号
+# （默认 80 端口；被占用时在 .env 改 EXPOSE_NGINX_PORT）
+</code></pre>
+<p><strong>自检方法</strong>：<code>docker compose version</code> 显示 2.35.0 或更新；<code>docker compose up -d</code> 后容器全部处于运行状态；浏览器打开 <code>http://localhost/install</code> 能看到管理员创建页。安全要点课前先知：默认凭据仅供本地试用，对外开放前必须在 <code>.env</code> 中替换数据库、Redis、沙箱等默认开发凭据并配置 HTTPS；升级前先读对应版本升级指南，不直接拉最新代码启动。无 Docker 环境者跳过本节，第 6 讲以选型说明替代，不影响其他讲次。</p>
+<h2>四、课前自检总表</h2>
+<p>下列清单与专题导学「课前自检」衔接，并细化为九项，逐项勾选；任一项未过，先按本附录对应小节处置，仍解决不了的记录现象与报错原文，开课前提交助教。</p>
+<p><strong>课前自检（附录 A 版）</strong>（导出版为静态清单，在线版可逐项勾选）</p>
+<ul>
+<li>[ ] Python 3.12 可运行，虚拟环境已建并能激活（2.1）</li>
+<li>[ ] 依赖库装齐，自检脚本打印的版本与表 A-2 登记值大体一致（2.2、2.4）</li>
+<li>[ ] 两个 BGE 模型权重已在 models/ 目录，体积核对无误（2.3）</li>
+<li>[ ] 自检脚本离线跑通：维度 (1, 512)、重排有分数、末行「环境自检通过」（2.4）</li>
+<li>[ ] WorkBuddy 账号可登录，专家、技能、连接器入口可见（3.1）</li>
+<li>[ ] AnythingLLM 已安装可打开，嵌入模型已确认支持中文，空工作区已建（3.2）</li>
+<li>[ ] （选做）Dify 容器起齐，/install 页面可打开（3.3）</li>
+<li>[ ] 专题数据包已收到并解压，文档可打开（附录 B）</li>
+<li>[ ] 已想好一个拟在综合项目中使用的业务场景</li>
+</ul>
+<h2>本附录要点</h2>
+<ul>
+<li>本地代码线：Python 3.12＋独立虚拟环境，七个直接依赖按表 A-2 登记版本一次装齐，torch 用 CPU 版。</li>
+<li>模型权重课前下到 models/（约 92 MB＋1.1 GB），代码传本地路径、设 HF_HUB_OFFLINE=1，课堂离线加载。</li>
+<li>就绪判据只有一个：check_env.py 无报错跑完、维度 512；出问题先查表 A-3，再重跑自检确认。</li>
+<li>平台线课前只做准备不做实操：WorkBuddy 账号登录、AnythingLLM 先定中文嵌入再建工作区、Dify 选做且默认凭据不对外部开放。</li>
+<li>版本与登记值有小差异属正常，记录即可；平台界面以现行版本为准，差异记录供讲义修订。</li>
+</ul>
+<hr />
+<p><a href="project.html">← 上一项：从零交付一个业务知识助手</a> ｜ <a href="index.html">返回目录</a> ｜ <a href="appendix-b.html">下一项：实操数据包总汇 →</a></p>
+<div class="prevnext"><a class="pn prev" href="project.html">← 综合项目 从零交付一个业务知识助手</a><a class="pn next" href="appendix-b.html">附录 B 实操数据包总汇 →</a></div>
+</main>
+</div>
+<footer class="footer">本站内容源自培训专题《实操专题二：RAG 知识库构建与智能体（Agent）开发实战》讲义导出稿。文中机构、产品与数据均为自编虚构教学数据，仅供学习实操使用；涉密成果不得上传公有云平台。</footer>
+<script src="site.js"></script>
+</body>
+</html>

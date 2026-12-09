@@ -1,0 +1,7 @@
+# 部署脚本与凭据不入库
+tools/
+github_pat.txt
+*.pat
+.env
+.DS_Store
+Thumbs.db
